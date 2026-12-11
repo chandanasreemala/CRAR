@@ -1,0 +1,140 @@
+# CRAR: Calibrated Adaptive Retrieval for Multi-Hop QA
+
+## Goal
+
+Can answer confidence help a retrieval-augmented QA system maintain answer
+quality while reducing evidence processing? CRAR tests two ways to decide when
+to stop and how to select an answer when the retrieval budget runs out.
+
+## Methodology
+
+- **Three-stage CRAR** tries a closed-book answer, an answer from the top 10
+  cross-encoder-reranked SPLADE candidates, and up to five rounds of
+  neighborhood-aware retrieval (NAR). The final experiment trained separate
+  XGBoost correctness classifiers for all three stages. It fitted post-hoc
+  sigmoid calibration where indicated by the calibration split and tuned the
+  early exits in cascade order on development data.
+- **Two-stage CRAR** uses the first 10 SPLADE documents, then evaluates fresh
+  batches of up to 10 unseen graph neighbors under a 100-document budget.
+  Graph-expansion priority multiplies document relevance by batch confidence
+  and divides by the number of distinct sampled answers. The implementation
+  fits separate logistic classifiers for the first batch and later batches,
+  with sigmoid calibration and two stopping thresholds. With no confident
+  exit, it returns the highest-scoring batch.
+- Both systems compute token confidence, sampled-answer agreement, answer
+  token overlap with the evidence, and maximum reranker relevance.
+
+## Experimental design
+
+The shared SUNAR corpus contains 563,424 documents. The three-stage runs used
+Qwen2.5-7B-Instruct on fixed test sets of 1,200 2WikiMultiHopQA questions (WQA)
+and 1,252 MuSiQue questions (MQA). Each dataset used query-group-disjoint splits
+of 2,000 training queries and 500 each for calibration, threshold development,
+and validation. The development policy targeted 90% empirical precision with
+at least 10 accepted questions. Reported answer metrics are Cover-EM
+(normalized answer containment) and token F1.
+
+## Baseline implementation and results
+
+The source workspace runs the four controls through
+`SUNAR/baseline_experiments/run.py`. Its `source_adapter.py` loads classes
+from the sibling `DRAGIN/src/generate.py` and the six WikiMultiHopQA
+demonstrations from `DRAGIN/src/data.py`. The adapter supplies the prepared
+SUNAR questions, model-loading compatibility, and online
+`naver/splade_v2_max` retrieval. The baseline runner uses a 64-token generation
+limit and up to three passages per retrieval event. `prepare.py` creates
+the evaluation manifests and supporting-document labels, `splade_index.py`
+builds the index, and `evaluate.py` aggregates the per-question outputs.
+Baseline reproduction requires those workspace folders and assets.
+
+The table gives Cover-EM / F1 in percent on the completed question sets.
+
+| Method | Implementation | Backbone | WQA | MQA |
+|---|---|---|---:|---:|
+| No-RAG | `BasicRAG` generates without retrieval | Llama-3.1-8B-Instruct | 31.42 / 24.36 | 10.94 / 16.33 |
+| Single-retrieval RAG | `SingleRAG` retrieves once using the question | Llama-3.1-8B-Instruct | 39.92 / 34.34 | 16.45 / 20.78 |
+| FLARE | `TokenRAG` triggers retrieval from low-probability generated tokens | Llama-3.1-8B-Instruct | 33.67 / 26.18 | 13.58 / 17.09 |
+| DRAGIN, threshold 1.0 | `AttnWeightRAG` triggers retrieval using attention-weighted token entropy and content words | Llama-3.1-8B-Instruct | 32.83 / 21.82 | 11.82 / 9.90 |
+| DRAGIN, threshold 0.8 | Same method with a lower trigger threshold | Llama-3.1-8B-Instruct | 32.83 / 22.57 | 11.90 / 11.39 |
+| DRAGIN, threshold 0.1 | Same method with a lower trigger threshold | Llama-3.1-8B-Instruct | 33.08 / 27.25 | 13.10 / 18.16 |
+| FLARE | Qwen rerun | Qwen2.5-7B-Instruct | 31.33 / 17.45 | 9.03 / 10.38 |
+| Three-stage CRAR | `plain-crar`, XGBoost 2K run | Qwen2.5-7B-Instruct | 37.75 / 24.46 | 20.21 / 19.20 |
+
+Baseline values come from the saved `summary.tsv` tables and Qwen FLARE
+records. The Qwen DRAGIN run recorded five WQA questions, and the Qwen baseline
+suite remains incomplete. Backbone, prompt, and generation-budget differences
+limit attribution across methods. Original Searchain+SUNAR is an additional
+reference from saved SUNAR outputs. The three-stage `evaluate.py` aligns and
+scores those references against exported CRAR answers.
+
+### Three-stage stopping results
+
+| Test set | Closed-book exits | Initial retrieval exits | NAR exits | Budget exhausted |
+|---|---:|---:|---:|---:|
+| WQA (1,200) | 0 | 115 | 13 | 1,072 (89.3%) |
+| MQA (1,252) | 0 | 0 | 0 | 1,252 (100%) |
+
+On WQA validation, initial retrieval accepted 66 of 500 questions at 90.91%
+precision and NAR accepted another 13 at 92.31%. On MQA development data,
+every stage missed the target precision at the minimum acceptance count,
+which disabled all early exits.
+
+## Ablation
+
+### Stage 3 contribution in three-stage CRAR
+
+Stage 3 expands up to 10 sources per round, taking up to 10 graph neighbors
+per source. It ranks candidates using direct question relevance, inherited
+relevance from the source and graph edge, and a depth penalty. The evidence
+set retains five seed slots in a top-10 context. A confident NAR exit also
+requires the normalized answer to agree with the preceding answer.
+
+For the ablation, we replayed the same saved test traces and returned the
+Stage 2 answer for each question. Every test question reached Stage 2.
+This measures the effect of enabling Stage 3 and its answer-selection policy
+with the recorded upstream cascade. The oracle uses the gold answer to count
+whether any generated grounded candidate was correct.
+
+| Test set | Stage 2 only Cover-EM / F1 | Full cascade Cover-EM / F1 | Cover-EM gain | Questions fixed / broken | Grounded oracle Cover-EM |
+|---|---:|---:|---:|---:|---:|
+| WQA | 33.67 / 23.43 | 37.75 / 24.46 | +4.08 pp | 90 / 41 | 45.25 |
+| MQA | 19.01 / 17.69 | 20.21 / 19.20 | +1.20 pp | 34 / 19 | 24.20 |
+
+Stage 3 improved net answer quality on both datasets. It also replaced some
+correct initial answers. This replay measures the combined effect of graph
+expansion and selection. A matched-budget graph-versus-SPLADE control would
+isolate the graph's contribution.
+
+### Two-stage WQA pilot
+
+| Saved collection traces | Questions | First batch Cover-EM | Raw-confidence selection Cover-EM | Any-batch oracle Cover-EM |
+|---|---:|---:|---:|---:|
+| Training and calibration combined | 855 | 43.63% | 35.32% | 58.83% |
+
+The 435 training and 420 calibration traces were collected with early stopping
+disabled. All 855 processed 100 documents. These are exploratory results
+from raw scores and forced collection. A fitted two-stage policy has yet to
+produce final test metrics.
+
+## Reproduction
+
+Start with the [three-stage instructions](crar_3stage_pipeline/README.md) or
+the [two-stage instructions](crar_2stage_pipeline/README.md). The two-stage
+runner imports the generator, reranker, retriever, graph reader, and I/O from
+the adjacent three-stage package and shares its prepared splits and indices.
+
+Supply the original SUNAR corpus, dataset files, corpus graph, and reference
+outputs under the three-stage `assets/` directories as described by its
+preparation scripts and the [SUNAR data instructions](https://github.com/VenkteshV/SUNAR).
+Place previously saved Searchain+SUNAR WQA and MQA outputs in
+`assets/reference_results/` under the filenames used by `prepare_splits.py`.
+Build the indices and regenerate split manifests locally so their provenance
+paths match the checkout. The SPLADE pooling source is included. Corpora,
+question datasets, indices, and per-question run logs are external assets.
+
+## Next experiment
+
+Fit the two-stage selector on the saved WQA training traces and evaluate it
+against Batch 1 on separate questions. If selection improves, compare adaptive
+stopping with a fixed three-batch budget on WQA, reporting Cover-EM, mean
+documents processed, and early-stop precision and coverage.

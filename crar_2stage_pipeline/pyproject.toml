@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sunar-car"
+version = "0.1.0"
+description = "Calibrated adaptive retrieval over SUNAR assets"
+requires-python = ">=3.10"
+
+[tool.setuptools.packages.find]
+include = ["adaptive_retrieval*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

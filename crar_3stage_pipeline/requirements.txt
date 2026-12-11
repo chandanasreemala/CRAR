@@ -1,0 +1,11 @@
+accelerate
+ijson
+matplotlib
+numpy
+scikit-learn
+scipy
+sentence-transformers
+torch
+transformers
+xgboost
+pytest

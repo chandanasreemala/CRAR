@@ -1,0 +1,15 @@
+.env
+.env.*
+__pycache__/
+*.py[cod]
+.pytest_cache/
+*.egg-info/
+.venv/
+**/assets/data/
+**/assets/reference_results/
+**/prepared/
+**/indices/
+**/calibration/
+**/calibration_runs*/
+**/outputs*/
+**/smoke_outputs*/

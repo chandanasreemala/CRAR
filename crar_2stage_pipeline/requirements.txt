@@ -1,0 +1,8 @@
+accelerate
+numpy
+scikit-learn
+scipy
+sentence-transformers
+torch
+transformers
+pytest
