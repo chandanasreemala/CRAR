@@ -183,6 +183,24 @@ partial forced-collection runs on the training split (435 of 2,000 questions)
 and the calibration split (420 of 500). The WQA and MQA test sets have not been
 touched by the two-stage pipeline.
 
+**Why this was built and what it adds.** The pilot showed a problem: picking
+the batch with the highest confidence gave 35.3% Cover-EM, which is worse than
+simply keeping batch 1 (43.6%), and early stopping almost never fired. Before
+changing the classifier, it is necessary to know which of the four features
+actually predicts a correct answer. The saved traces already hold every batch's
+answers and documents, so this can be answered without running the GPU again.
+The code adds three things:
+
+1. **Per-feature check:** how well each of the four features separates correct
+   from wrong answers, reported two ways: across questions (relevant for
+   stopping) and within a question (relevant for choosing a batch).
+2. **Simple selection rules:** a few rules with no training, to test whether any
+   of them beats batch 1.
+3. **Stopping curve:** accuracy against documents processed, showing the real
+   cost-versus-accuracy trade-off.
+
+Without this, any new classifier or feature change is a guess.
+
 **Verified.** Unit tests pass and the tool runs end to end on synthetic traces.
 No real results yet; the saved traces are not on the machine used for this
 change.
