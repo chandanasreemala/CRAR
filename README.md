@@ -342,7 +342,7 @@ against keeping batch 1. Each pair of columns is one evaluation split.
    from the 9–14% where it refuses and a later batch answers.
 4. Confidence thresholds on top do not help: across the tau sweep Cover-EM stays
    between 44% and 46% at 15–28 documents, and early-stop precision is only
-   0.43–0.49. The 90% precision target remains unreachable at about 45% base
+   0.43–0.49 for thresholds that stop at least 70% of questions. The 90% precision target remains unreachable at about 45% base
    accuracy.
 5. About 12–14 points of headroom to the oracle remain, and the current features
    cannot find them. The features, not the classifier, are the bottleneck.
