@@ -360,3 +360,69 @@ optional `--consistency soft`, and `evidence_support` variants), and keep it
 only if it beats "stop at the first answering batch". P4: port abstention-aware
 stopping, selection and expansion priority (an abstaining batch gets zero
 priority) into `pipeline.py` and run the untouched test sets on GPU.
+
+### 2026-12-16 (P3): no feature signal beats "stop at the first answering batch"
+
+**Question.** After P2, can any of the four features, or their optional
+formulations, pick a better batch among the batches that actually answer?
+
+**Pass criterion, fixed before looking at the numbers.** A signal is kept only
+if, on *both* splits, (1) its mean within-question AUROC among answering
+batches has a 95% bootstrap interval above 0.5, and (2) selecting the
+answering batch with the highest value beats the first answering batch, with a
+paired-bootstrap interval above 0. Nothing is tuned or trained. The feature
+names are unchanged; two optional formulations keep their name and are shown
+as `name[variant]`: `answer_consistency[soft]` (answers that contain each
+other agree) and `evidence_support[exact]` (the whole answer string appears in
+the evidence).
+
+**Result: none of the six passed.** Left: mean within-question AUROC [95% CI].
+Right: Cover-EM change from selecting the highest-valued answering batch,
+instead of the first one, in points [95% CI]. Each cell is train (435 questions)
+then calibration (420 questions).
+
+| Signal | Within-question AUROC (train) | (calibration) | Selection vs first answer (train) | (calibration) |
+|---|---|---|---|---|
+| `token_confidence` | 0.464 [0.424, 0.503] | 0.473 [0.431, 0.515] | −2.5 [−4.1, −0.9] | −0.2 [−2.6, +2.1] |
+| `answer_consistency` | 0.536 [0.492, 0.582] | 0.552 [0.509, 0.592] | −2.3 [−4.6, −0.2] | −0.5 [−2.6, +1.7] |
+| `answer_consistency[soft]` | 0.576 [0.539, 0.614] | 0.579 [0.542, 0.615] | −0.9 [−2.5, +0.7] | +0.2 [−0.7, +1.2] |
+| `evidence_support` | 0.520 [0.467, 0.571] | 0.592 [0.538, 0.646] | −5.3 [−8.3, −2.5] | −2.6 [−5.5, +0.2] |
+| `evidence_support[exact]` | 0.496 [0.461, 0.532] | 0.557 [0.520, 0.593] | −3.2 [−5.5, −0.9] | +0.7 [−1.4, +2.9] |
+| `max_ranker_relevance` | 0.628 [0.576, 0.677] | 0.637 [0.586, 0.688] | +0.5 [−0.7, +1.6] | −0.2 [−1.2, +0.7] |
+
+**What this shows.**
+
+1. **Weak real signals exist.** `max_ranker_relevance` and
+   `answer_consistency[soft]` have intervals above 0.5 on both splits. The soft
+   formulation is consistently better than the original `answer_consistency`
+   (0.576 / 0.579 against 0.536 / 0.552, where the original's interval touches
+   0.5 on train). `token_confidence` is at or below chance, and
+   `evidence_support` (either formulation) is inconsistent across splits.
+2. **They do not turn into better answers.** Selecting by any of them is no
+   better than taking the first answering batch. That batch is usually the
+   best-evidence one: batch 1 answers on 86–91% of questions, and later
+   batches come from graph neighbors with lower relevance.
+3. **Agreement is not confidence here.** Stopping when two answering batches give
+   the same answer costs 53–55 documents and loses accuracy (45.29 on train,
+   42.38 on calibration, against 46.67 and 45.00 for the first answering
+   batch). Batches often agree on a wrong answer: precision when stopping on
+   agreement is only 0.44 / 0.41.
+4. **There is headroom, but no signal finds it.** On 13.3% (train) and 12.4%
+   (calibration) of questions the first answer is wrong and a later answering
+   batch is right (oracle over answering batches: 60.0 / 57.4, against
+   46.7 / 45.0). But 92–96% of questions have two or more distinct answers
+   across batches, and none of the features tells the right one apart.
+
+**Conclusion.** "Stop at the first batch that answers" stays the best rule.
+Better confidence is unlikely to help much on its own; the remaining gain
+probably needs better *evidence* (for example, carrying the best documents so
+far into later batches instead of answering each batch in isolation). That is a
+hypothesis, not a result, and needs a GPU run (issue P6).
+
+**Caveats.** Features were tested one at a time (combined scores were no better
+in P2). One dataset (WQA), one model, and a few hundred questions per split.
+
+Files: `p3_signal.py`, `replay_results/wqa_p3_signal.json`. 17 unit tests pass.
+
+**Next.** P4: port abstention-aware stopping, selection and expansion priority
+into `pipeline.py` and run the untouched test sets (GPU).

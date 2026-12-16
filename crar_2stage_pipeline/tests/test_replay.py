@@ -159,3 +159,29 @@ def test_fixed_budget_and_bootstrap_and_stats():
     assert stats["abstained"] == 10 and stats["abstained_correct"] == 0 and stats["batch1_abstained_rate"] == 1.0
     diff = R.paired_bootstrap([0] * 10, [1] * 10)
     assert diff["diff"] == 1.0 and diff["lo"] == 1.0 and diff["hi"] == 1.0
+
+
+def test_exact_evidence_support_variant_keeps_feature_name():
+    c = cand(1, "Wichita")  # documents contain "wichita kansas"
+    assert R.batch_features(c, support="exact")["evidence_support"] == 1.0
+    assert R.batch_features(cand(1, "Dallas"), support="exact")["evidence_support"] == 0.0
+    assert R.batch_features(cand(1, "yes"), support="exact")["evidence_support"] == 0.5
+    assert list(R.batch_features(c, "soft", "exact")) == R.FEATURES
+
+
+def test_stop_on_agreement():
+    ann = R.annotate(row(cand(1, "Insufficient information"), cand(2, "Wichita", start=10),
+                         cand(3, "Dallas", start=20), cand(4, "Wichita, Kansas", start=30)))
+    chosen, docs, reason = R.stop_on_agreement(ann)
+    assert reason == "agreement" and chosen["answer"] == "Wichita" and docs == 8
+    ann = R.annotate(row(cand(1, "Wichita"), cand(2, "Dallas", start=10)))
+    chosen, docs, reason = R.stop_on_agreement(ann)
+    assert reason == "no_agreement" and chosen["answer"] == "Wichita" and docs == 4
+
+
+def test_within_question_auc_and_bootstrap_ci_use_answering_batches_only():
+    ann = R.annotate(row(cand(1, "Insufficient information", tc=1.0), cand(2, "Wichita", tc=0.9, start=10),
+                         cand(3, "Dallas", tc=0.3, start=20)))
+    assert R.within_question_aucs([ann], "token_confidence") == [1.0]  # refusal excluded
+    mean, lo, hi = R.bootstrap_mean_ci([1.0, 1.0, 1.0])
+    assert mean == lo == hi == 1.0

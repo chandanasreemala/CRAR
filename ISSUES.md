@@ -9,9 +9,10 @@ date here whenever an item changes, and add a matching entry to the README
 | P0 | DONE 2026-12-16 | Offline replay harness and feature audit tooling | none |
 | P1 | DONE 2026-12-16 | Run the feature audit on real WQA traces; report which signals carry information | P0 |
 | P2 | DONE 2026-12-16 | Abstention-aware batch selection and stopping (training-free) | P1 |
-| P3 | TODO (next) | Find a feature signal that works among answering batches; keep it only if it beats "stop at the first answering batch" | P2 |
-| P4 | TODO | Port abstention-aware stopping, selection and expansion priority into the live pipeline; run the held-out test (GPU) | P2 |
+| P3 | DONE 2026-12-16 (negative result) | Find a feature signal that works among answering batches; none beat "stop at the first answering batch" | P2 |
+| P4 | TODO (next) | Port abstention-aware stopping, selection and expansion priority into the live pipeline; run the held-out test (GPU) | P2 |
 | P5 | TODO | Matched-budget control: graph neighbors vs next SPLADE ranks (GPU) | P4 |
+| P6 | TODO | Evidence carry-over: keep the best documents so far in later batches (GPU) | P4 |
 
 ## P0: Offline replay harness and feature audit tooling (DONE 2026-12-16)
 Why: raw-confidence selection (35.32% Cover-EM) is below keeping batch 1
@@ -35,6 +36,9 @@ it beats batch 1 on held-out questions.
 ## P3: Signal among answering batches
 After P2, the replay stopping curve exists and a confidence threshold does not beat the parameter-free rule "stop at the first batch that answers" (about 12-14 documents, about 45-47% Cover-EM on WQA). Among answering batches no feature is a strong signal (AUROC about 0.4-0.64). Try the optional `--consistency soft` and `evidence_support` variants (same feature names) and keep one only if it beats that rule on both splits.
 
+## P3 result (DONE, negative)
+None of six candidate signals passed the pre-set criterion on both splits. Weak real signals: `max_ranker_relevance` and `answer_consistency[soft]` (within-question AUROC about 0.58-0.64). Selecting by them does not beat the first answering batch, and stopping on agreement between batches is worse. About 12-13% of questions have a later answering batch that is right while the first is wrong, but no feature finds it. See the README entry "P3".
+
 ## P4: Live pipeline and held-out test (GPU)
 Port the winning features and rules into `pipeline.py`, keeping the calibrator
 interface compatible. Run the untouched WQA and MQA test sets once; report
@@ -45,3 +49,6 @@ fixed-three-batch comparison.
 Same batch size and budget, but batch k taken from SPLADE ranks 10(k-1)+1..10k
 instead of graph neighbors, to isolate the graph's contribution. Optionally
 carry top seed documents into later batches (+4.08 pp on WQA in three-stage).
+
+## P6: Evidence carry-over (GPU)
+Hypothesis from P3: the remaining headroom needs better evidence, not better confidence. Keep the top documents found so far (for example the top 5 by cross-encoder score) in every later batch, so the generator sees hop-1 and hop-2 documents together instead of each batch alone. Compare with "stop at the first answering batch" on the same budget. Three-stage CRAR, which kept five seed slots, gained +4.08 pp on WQA.

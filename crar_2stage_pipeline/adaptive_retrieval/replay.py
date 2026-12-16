@@ -113,14 +113,18 @@ def usable(cands: list[dict]) -> list[dict]:
 # --- features -------------------------------------------------------------
 
 CONSISTENCY_VARIANTS = ("original", "soft")
+SUPPORT_VARIANTS = ("original", "exact")
 
 
-def batch_features(candidate: dict, consistency: str = "original") -> dict[str, float]:
+def batch_features(candidate: dict, consistency: str = "original",
+                   support: str = "original") -> dict[str, float]:
     """The four pipeline features for one stored batch, under their original names.
 
     ``consistency="original"`` reproduces the stored value (exact normalized-string
     agreement). ``consistency="soft"`` computes the same feature but merges answers
-    that contain each other ("Wichita" / "Wichita, Kansas"). Nothing else changes.
+    that contain each other ("Wichita" / "Wichita, Kansas"). ``support="exact"`` computes
+    ``evidence_support`` as 1 if the whole normalized answer appears in the evidence, else 0
+    (0.5 for yes/no, whose string carries no grounding information). Nothing else changes.
     """
     docs = candidate.get("documents") or candidate.get("evidence") or []
     texts = [d["text"] for d in docs]
@@ -133,12 +137,22 @@ def batch_features(candidate: dict, consistency: str = "original") -> dict[str, 
     return {
         "token_confidence": float(candidate["token_confidence"]),
         "answer_consistency": answer_consistency,
-        "evidence_support": evidence_support(candidate["answer"], texts),
+        "evidence_support": (
+            _exact_support(candidate["answer"], texts) if support == "exact"
+            else evidence_support(candidate["answer"], texts)
+        ),
         "max_ranker_relevance": max((_sigmoid(float(d.get("ranker_score", 0.0))) for d in docs), default=0.0),
     }
 
 
-def annotate(row: dict, consistency: str = "original") -> list[dict]:
+def _exact_support(answer: str, texts: list[str]) -> float:
+    n = normalize(answer)
+    if n in {"yes", "no"}:
+        return 0.5
+    return float(bool(n) and f" {n} " in " " + normalize(" ".join(texts)) + " ")
+
+
+def annotate(row: dict, consistency: str = "original", support: str = "original") -> list[dict]:
     """Candidates in batch order with ``features``, ``label`` and cumulative ``docs``."""
     candidates = sorted(row["candidates"], key=lambda c: c["batch_index"])
     seen: set[str] = set()
@@ -148,7 +162,7 @@ def annotate(row: dict, consistency: str = "original") -> list[dict]:
             seen.add(doc["doc_id"])
         annotated.append({
             **candidate,
-            "features": batch_features(candidate, consistency),
+            "features": batch_features(candidate, consistency, support),
             "label": label(candidate, row),
             "abstained": is_abstention(candidate["answer"]),
             "docs": len(seen),
@@ -352,3 +366,45 @@ def paired_bootstrap(a: list[int], b: list[int], samples: int = 5000, seed: int 
     )
     return {"diff": sum(b) / n - sum(a) / n,
             "lo": diffs[int(0.025 * samples)], "hi": diffs[int(0.975 * samples) - 1]}
+
+
+# --- P3: signal among answering batches ------------------------------------
+
+def answering(cands: list[dict]) -> list[dict]:
+    return [c for c in cands if not c["abstained"]]
+
+
+def within_question_aucs(rows: list[list[dict]], name: str) -> list[float]:
+    """Per-question AUROC of one feature among that question's answering batches."""
+    values = []
+    for cands in rows:
+        a = answering(cands)
+        result = auroc([c["features"][name] for c in a], [c["label"] for c in a])
+        if result is not None:
+            values.append(result)
+    return values
+
+
+def bootstrap_mean_ci(values: list[float], samples: int = 5000, seed: int = 0) -> tuple[float, float, float]:
+    import random
+    rng = random.Random(seed)
+    n = len(values)
+    means = sorted(sum(values[rng.randrange(n)] for _ in range(n)) / n for _ in range(samples))
+    return sum(values) / n, means[int(0.025 * samples)], means[int(0.975 * samples) - 1]
+
+
+def stop_on_agreement(cands: list[dict], need: int = 2) -> tuple[dict, int, str]:
+    """Stop once ``need`` answering batches give the same answer (no feature, no training).
+
+    Falls back to the first answering batch (all batches processed) if none agree.
+    Returns (selected candidate, documents processed, stop reason).
+    """
+    seen: list[dict] = []
+    for c in cands:
+        if c["abstained"]:
+            continue
+        matches = [p for p in seen if same_answer(p["answer"], c["answer"])]
+        if len(matches) + 1 >= need:
+            return matches[0] if matches else c, c["docs"], "agreement"
+        seen.append(c)
+    return usable(cands)[0], cands[-1]["docs"], "no_agreement"
