@@ -2,7 +2,7 @@
 
 Priority order: do the lowest P number that is not done. Update the status and
 date here whenever an item changes, and add a matching entry to the README
-"Update log". GitHub issue creation was refused (403: the connected GitHub integration has no Issues write permission), so this file is the tracker for now.
+"Update log". The same list exists as GitHub issues (https://github.com/chandanasreemala/CRAR/issues): P0=#1 (closed), P1=#2, P2=#3, P3=#4, P4=#5, P5=#6.
 
 | # | Status | Title | Depends on |
 |---|---|---|---|
