@@ -24,6 +24,10 @@ class ExperimentConfig:
     document_budget: int = 100
     neighbors_per_source: int = 10
     local_files_only: bool = False
+    # P4: an abstaining batch (short refusal) is a non-answer: confidence 0, never accepted.
+    abstention_aware: bool = False
+    # P4: stop at the first batch that answers; needs no calibrator. Requires abstention_aware.
+    stop_on_first_answer: bool = False
 
     @classmethod
     def load(cls, path: str | Path) -> "ExperimentConfig":
@@ -54,6 +58,8 @@ class ExperimentConfig:
             raise ValueError("batch_size cannot exceed document_budget")
         if not 0 < self.sampling_top_p <= 1 or self.sampling_temperature <= 0:
             raise ValueError("Sampling temperature and top_p are invalid")
+        if self.stop_on_first_answer and not self.abstention_aware:
+            raise ValueError("stop_on_first_answer requires abstention_aware")
         if self.dtype not in {"bfloat16", "float16", "float32"}:
             raise ValueError(f"Unsupported dtype: {self.dtype}")
 

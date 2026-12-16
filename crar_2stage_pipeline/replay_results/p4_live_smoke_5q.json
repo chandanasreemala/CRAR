@@ -1,0 +1,148 @@
+{
+  "note": "Hand-picked 5-question smoke test (2 batch-1 refusals that a later batch answers, 1 more of those, 1 right and 1 wrong batch-1 answer). Not an accuracy estimate. Config: wqa_first_answer.json, Qwen2.5-7B-Instruct.",
+  "results": [
+    {
+      "qid": "f242bd7e0baf11ebab90acde48001122",
+      "question": "Who is Mahmut Of Karaman's paternal grandfather?",
+      "gold_answers": [
+        "Nure Sofi"
+      ],
+      "answer": "Karaman Bey's paternal grandfather is Nure Sofi",
+      "accuracy": 1.0,
+      "f1": 0.4444444444444444,
+      "stop_reason": "stage2_confident",
+      "stopping_batch": 2,
+      "documents_processed": 20,
+      "abstained_batches": 1,
+      "graph_lookups": 2,
+      "generations": 6,
+      "elapsed_seconds": 8.068297157002235,
+      "batches": [
+        {
+          "batch_index": 1,
+          "answer": "answer",
+          "abstained": true,
+          "calibrated_confidence": 0.0
+        },
+        {
+          "batch_index": 2,
+          "answer": "Karaman Bey's paternal grandfather is Nure Sofi",
+          "abstained": false,
+          "calibrated_confidence": 1.0
+        }
+      ]
+    },
+    {
+      "qid": "42b566cc0baf11ebab90acde48001122",
+      "question": "Who is the paternal grandfather of Elizabeth Wolley?",
+      "gold_answers": [
+        "Christopher More"
+      ],
+      "answer": "There is no information provided linking any of the individuals to Elizabeth Wolley or her paternal grandfather",
+      "accuracy": 0.0,
+      "f1": 0.0,
+      "stop_reason": "stage2_confident",
+      "stopping_batch": 2,
+      "documents_processed": 20,
+      "abstained_batches": 1,
+      "graph_lookups": 3,
+      "generations": 6,
+      "elapsed_seconds": 6.2740953089996765,
+      "batches": [
+        {
+          "batch_index": 1,
+          "answer": "There is insufficient information to determine",
+          "abstained": true,
+          "calibrated_confidence": 0.0
+        },
+        {
+          "batch_index": 2,
+          "answer": "There is no information provided linking any of the individuals to Elizabeth Wolley or her paternal grandfather",
+          "abstained": false,
+          "calibrated_confidence": 1.0
+        }
+      ]
+    },
+    {
+      "qid": "b534d99e098111ebbdb0ac1f6bf848b6",
+      "question": "Which film was released more recently, Thirty-Day Princess or Mad To Be Normal?",
+      "gold_answers": [
+        "Mad To Be Normal"
+      ],
+      "answer": "Mad To Be Normal",
+      "accuracy": 1.0,
+      "f1": 1.0,
+      "stop_reason": "stage1_confident",
+      "stopping_batch": 1,
+      "documents_processed": 10,
+      "abstained_batches": 0,
+      "graph_lookups": 0,
+      "generations": 3,
+      "elapsed_seconds": 1.3719326130012632,
+      "batches": [
+        {
+          "batch_index": 1,
+          "answer": "Mad To Be Normal",
+          "abstained": false,
+          "calibrated_confidence": 1.0
+        }
+      ]
+    },
+    {
+      "qid": "b56460f00bdd11eba7f7acde48001122",
+      "question": "What nationality is Murchad Mac Briain's father?",
+      "gold_answers": [
+        "Munster"
+      ],
+      "answer": "Irish",
+      "accuracy": 0.0,
+      "f1": 0.0,
+      "stop_reason": "stage1_confident",
+      "stopping_batch": 1,
+      "documents_processed": 10,
+      "abstained_batches": 0,
+      "graph_lookups": 0,
+      "generations": 3,
+      "elapsed_seconds": 1.2895742829969095,
+      "batches": [
+        {
+          "batch_index": 1,
+          "answer": "Irish",
+          "abstained": false,
+          "calibrated_confidence": 1.0
+        }
+      ]
+    },
+    {
+      "qid": "4b07f85a0bda11eba7f7acde48001122",
+      "question": "What is the place of birth of Safiyyah Bint Abi Al-As's husband?",
+      "gold_answers": [
+        "Mecca"
+      ],
+      "answer": "Mecca",
+      "accuracy": 1.0,
+      "f1": 1.0,
+      "stop_reason": "stage2_confident",
+      "stopping_batch": 2,
+      "documents_processed": 20,
+      "abstained_batches": 1,
+      "graph_lookups": 2,
+      "generations": 6,
+      "elapsed_seconds": 3.887821776999772,
+      "batches": [
+        {
+          "batch_index": 1,
+          "answer": "Not enough information provided",
+          "abstained": true,
+          "calibrated_confidence": 0.0
+        },
+        {
+          "batch_index": 2,
+          "answer": "Mecca",
+          "abstained": false,
+          "calibrated_confidence": 1.0
+        }
+      ]
+    }
+  ]
+}

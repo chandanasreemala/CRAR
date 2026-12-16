@@ -172,3 +172,90 @@ def test_higher_confidence_lower_cluster_source_is_expanded_first():
 
     assert graph.lookups == ["high-p-over-c"]
     assert [document.doc_id for document in fresh] == ["right"]
+
+
+# --- P4: abstention-aware stopping ------------------------------------------------------
+
+from adaptive_retrieval.config import ExperimentConfig
+from adaptive_retrieval.confidence import FirstAnswerPolicy
+from adaptive_retrieval.pipeline import ABSTAINED_PRIORITY_CONFIDENCE
+
+REFUSAL = "Insufficient information"
+
+
+def aware_config(batch=2, budget=6):
+    cfg = config(batch=batch, budget=budget)
+    cfg.abstention_aware = True
+    return cfg
+
+
+EDGES = {"0": [("n0", 3.0, 0), ("n1", 2.0, 1)], "1": [("n2", 1.0, 0), ("n3", 0.5, 1)]}
+
+
+def test_unaware_pipeline_still_stops_on_a_confident_refusal():
+    result = CalibratedAdaptiveRetrievalPipeline(
+        Generator([REFUSAL]), Retriever(), Ranker(), Graph(EDGES), Calibrators([0.99]), config()
+    ).answer("question")
+    assert result["answer"] == REFUSAL and result["stop_reason"] == "stage1_confident"
+
+
+def test_aware_pipeline_never_stops_on_or_trusts_a_confident_refusal():
+    # The calibrator would give 0.99 to the refusal; awareness must override it with 0.0.
+    result = CalibratedAdaptiveRetrievalPipeline(
+        Generator([REFUSAL, "Wichita"]), Retriever(), Ranker(), Graph(EDGES),
+        Calibrators([0.99, 0.95]), aware_config(),
+    ).answer("question")
+    assert result["answer"] == "Wichita" and result["stop_reason"] == "stage2_confident"
+    assert result["stopping_batch"] == 2 and result["abstained_batches"] == 1
+    first, second = result["candidates"]
+    assert first["abstained"] and first["calibrated_confidence"] == 0.0
+    assert not second["abstained"]
+
+
+def test_first_answer_policy_needs_no_calibrator_and_stops_at_first_answer():
+    result = CalibratedAdaptiveRetrievalPipeline(
+        Generator([REFUSAL, "Insufficient information provided", "Wichita", "never reached"]),
+        Retriever(), Ranker(), Graph(EDGES), FirstAnswerPolicy(), aware_config(batch=2, budget=8),
+    ).answer("question")
+    assert result["answer"] == "Wichita" and result["stopping_batch"] == 3
+    assert result["abstained_batches"] == 2 and result["documents_processed"] == 6
+    assert result["stop_reason"] == "stage2_confident"
+
+
+def test_first_answer_policy_stops_after_one_batch_when_batch_one_answers():
+    generator = Generator(["Wichita"])
+    result = CalibratedAdaptiveRetrievalPipeline(
+        generator, Retriever(), Ranker(), Graph(EDGES), FirstAnswerPolicy(), aware_config()
+    ).answer("question")
+    assert result["stop_reason"] == "stage1_confident" and result["documents_processed"] == 2
+    assert len(generator.calls) == 1 and result["graph_lookups"] == 0
+
+
+def test_every_batch_abstains_returns_batch_one_after_the_budget():
+    result = CalibratedAdaptiveRetrievalPipeline(
+        Generator([REFUSAL, "None", "Cannot be determined"]), Retriever(), Ranker(),
+        Graph(EDGES), FirstAnswerPolicy(), aware_config(batch=2, budget=6),
+    ).answer("question")
+    assert result["stop_reason"] == "budget_exhausted" and result["selected_batch"] == 1
+    assert result["abstained_batches"] == 3 and result["documents_processed"] == 6
+
+
+def test_abstaining_source_ranks_below_answering_source_but_keeps_relevance_order():
+    refusing = SimpleNamespace(calibrated_confidence=0.0, cluster_count=1, abstained=True)
+    answering = SimpleNamespace(calibrated_confidence=0.5, cluster_count=1, abstained=False)
+    pipeline = CalibratedAdaptiveRetrievalPipeline
+    strong, weak = RankedDocument("a", "x", ranker_score=3.0), RankedDocument("b", "y", ranker_score=-1.0)
+    assert pipeline._priority(strong, refusing) > pipeline._priority(weak, refusing) > 0
+    assert pipeline._priority(weak, answering) > pipeline._priority(strong, refusing)
+    assert pipeline._priority(strong, refusing) == pytest.approx(
+        relevance_probability(3.0) * ABSTAINED_PRIORITY_CONFIDENCE)
+
+
+def test_config_flags_and_validation():
+    assert ExperimentConfig().abstention_aware is False and ExperimentConfig().stop_on_first_answer is False
+    ExperimentConfig(abstention_aware=True, stop_on_first_answer=True).validate()
+    with pytest.raises(ValueError, match="requires abstention_aware"):
+        ExperimentConfig(stop_on_first_answer=True).validate()
+    for name in ("wqa_first_answer", "mqa_first_answer"):
+        cfg = ExperimentConfig.load(f"configs/{name}.json")
+        assert cfg.abstention_aware and cfg.stop_on_first_answer

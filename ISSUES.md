@@ -10,7 +10,7 @@ date here whenever an item changes, and add a matching entry to the README
 | P1 | DONE 2026-12-16 | Run the feature audit on real WQA traces; report which signals carry information | P0 |
 | P2 | DONE 2026-12-16 | Abstention-aware batch selection and stopping (training-free) | P1 |
 | P3 | DONE 2026-12-16 (negative result) | Find a feature signal that works among answering batches; none beat "stop at the first answering batch" | P2 |
-| P4 | TODO (next) | Port abstention-aware stopping, selection and expansion priority into the live pipeline; run the held-out test (GPU) | P2 |
+| P4 | CODE DONE 2026-12-16; test-set run TODO (GPU) | Abstention-aware stopping in the live pipeline (5-question live check matches the replay); untouched WQA and MQA test run still to do | P2 |
 | P5 | TODO | Matched-budget control: graph neighbors vs next SPLADE ranks (GPU) | P4 |
 | P6 | TODO | Evidence carry-over: keep the best documents so far in later batches (GPU) | P4 |
 

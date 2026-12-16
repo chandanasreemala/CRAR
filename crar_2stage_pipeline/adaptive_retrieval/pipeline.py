@@ -3,8 +3,14 @@ from __future__ import annotations
 import math
 from dataclasses import replace
 
+from .abstention import is_abstention
 from .metrics import evidence_support, normalize
 from .schemas import BatchCandidate
+
+
+# An abstaining batch keeps a tiny confidence in the *expansion priority* so that the order of its
+# documents still follows relevance, but any batch that answered always outranks it.
+ABSTAINED_PRIORITY_CONFIDENCE = 1e-3
 
 
 def relevance_probability(score: float) -> float:
@@ -52,23 +58,31 @@ class CalibratedAdaptiveRetrievalPipeline:
                 default=0.0,
             ),
         }
+        abstained = bool(getattr(self.config, "abstention_aware", False)) and is_abstention(generated.answer)
+        # A refusal is not a confident answer, however high its token probability.
+        confidence = 0.0 if abstained else self.calibrators.confidence(stage, features)
         return BatchCandidate(
             batch_index=batch_index,
             stage=stage,
             generated=generated,
-            calibrated_confidence=self.calibrators.confidence(stage, features),
+            calibrated_confidence=confidence,
             confidence_features=features,
             cluster_count=self._cluster_count(generated),
             documents=list(documents),
+            abstained=abstained,
+        )
+
+    def _accepts(self, candidate: BatchCandidate) -> bool:
+        return not candidate.abstained and self.calibrators.accepts(
+            candidate.stage, candidate.calibrated_confidence
         )
 
     @staticmethod
     def _priority(document, candidate: BatchCandidate) -> float:
-        return (
-            relevance_probability(document.ranker_score)
-            * candidate.calibrated_confidence
-            / candidate.cluster_count
-        )
+        confidence = candidate.calibrated_confidence
+        if getattr(candidate, "abstained", False):
+            confidence = ABSTAINED_PRIORITY_CONFIDENCE
+        return relevance_probability(document.ranker_score) * confidence / candidate.cluster_count
 
     def _next_batch(self, source_records, processed_ids, expanded_ids, remaining):
         ordered_sources = sorted(
@@ -132,9 +146,7 @@ class CalibratedAdaptiveRetrievalPipeline:
         graph_trace = []
         cross_encoder_evaluations = len(ranked)
 
-        if not force_all_batches and self.calibrators.accepts(
-            "stage1", candidates[0].calibrated_confidence
-        ):
+        if not force_all_batches and self._accepts(candidates[0]):
             return self._result(
                 candidates[0], candidates, graph_trace, len(processed_ids),
                 cross_encoder_evaluations, "stage1_confident",
@@ -159,9 +171,7 @@ class CalibratedAdaptiveRetrievalPipeline:
             candidate = self._candidate(len(candidates) + 1, ranked)
             candidates.append(candidate)
             source_records.extend((document, candidate) for document in ranked)
-            if not force_all_batches and self.calibrators.accepts(
-                "stage2", candidate.calibrated_confidence
-            ):
+            if not force_all_batches and self._accepts(candidate):
                 return self._result(
                     candidate, candidates, graph_trace, len(processed_ids),
                     cross_encoder_evaluations, "stage2_confident",
@@ -182,6 +192,7 @@ class CalibratedAdaptiveRetrievalPipeline:
         generation_calls = len(candidates)
         generations = sum(max(1, len(item.generated.samples)) for item in candidates)
         return {
+            "abstained_batches": sum(item.abstained for item in candidates),
             "answer": selected.generated.answer,
             "response": selected.generated.response,
             "model_confidence": selected.calibrated_confidence,

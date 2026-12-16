@@ -426,3 +426,64 @@ Files: `p3_signal.py`, `replay_results/wqa_p3_signal.json`. 17 unit tests pass.
 
 **Next.** P4: port abstention-aware stopping, selection and expansion priority
 into `pipeline.py` and run the untouched test sets (GPU).
+
+### 2026-12-16 (P4, code and smoke test): abstention-aware stopping in the live pipeline
+
+**What changed in the pipeline** (`crar_2stage_pipeline/adaptive_retrieval`).
+Everything is off by default, so existing configs behave exactly as before.
+
+- `abstention.py`: the single definition of a short refusal, shared by the
+  live pipeline and the replay.
+- Config flags `abstention_aware` and `stop_on_first_answer` (the second
+  requires the first). New configs: `configs/wqa_first_answer.json`,
+  `configs/mqa_first_answer.json`.
+- When `abstention_aware` is on, a batch whose answer is a refusal gets
+  confidence 0.0 and is never accepted, whatever the calibrator says. Its
+  documents are still expanded last-resort-first: their expansion priority
+  uses a tiny fixed confidence (1e-3) so that the order within the batch still
+  follows relevance, and any batch that answered always outranks it.
+- `stop_on_first_answer` uses `FirstAnswerPolicy`: no calibrator file and no
+  threshold, so `run.py` needs no `--calibrator`. The run stops at the first
+  batch that answers, or returns batch 1 after the budget if every batch
+  refuses.
+- Results rows gain `abstained_batches`, and each candidate gains `abstained`.
+
+**Tests.** 32 unit tests pass in the `dragin` environment (8 new pipeline tests:
+a confident refusal cannot stop or be selected, first-answer stopping needs no
+calibrator, all-refusals fall back to batch 1, priority ordering, config
+validation).
+
+**Live smoke test (real models, 5 questions).** Qwen2.5-7B-Instruct, SPLADE,
+cross-encoder and graph index on one GPU, config `wqa_first_answer.json`.
+The 5 questions were hand-picked from the calibration split to exercise the
+logic (three where batch 1 refuses and a later batch answers, two where batch 1
+answers), so **this checks the code, not accuracy**. Each live result was
+compared with what the replay predicted from the saved traces:
+
+| Q | Gold | Live answer | Stop batch | Docs | Correct | Replay (saved traces) |
+|---|---|---|---:|---:|:--:|---|
+| 0 | Nure Sofi | Karaman Bey's paternal grandfather… | 2 | 20 | yes | identical |
+| 1 | Christopher More | "There is no information provided…" | 2 | 20 | no | identical |
+| 2 | Mad To Be Normal | Mad To Be Normal | 1 | 10 | yes | identical |
+| 3 | Munster | Irish | 1 | 10 | no | identical |
+| 4 | Mecca | Mecca | 2 | 20 | yes | identical |
+
+Live Cover-EM 3/5 at a mean of 16.0 documents, identical to the replay on every
+question (answers, stopping batch, documents). One SPLADE search per question.
+Question 1 shows a known limit: its answer is a refusal longer than 12 words,
+so it is not flagged and was accepted as an answer.
+Files: `replay_results/p4_live_smoke_5q.json`,
+`replay_results/compare_live_vs_replay.py`.
+
+**Not done yet.** The untouched WQA and MQA test sets have not been run with
+this policy (GPU time), so there is no test-set number.
+
+### Status summary (2026-12-16)
+
+| # | Problem found | What was done | Result |
+|---|---|---|---|
+| P1 | Picking the most confident batch (35.2% Cover-EM) was worse than batch 1 (41.9%); early stopping almost never fired (10.7% of WQA, 0% of MQA) | Audited the four features on 855 saved traces | **Positive (diagnosis).** `token_confidence` and `answer_consistency` point the wrong way (AUROC 0.40, 0.42): 45% of batches are confident refusals |
+| P2 | Refusals were treated as confident answers | Refusals become non-answers; compare rules on two splits | **Positive.** Stopping at the first batch that answers matches the 100-document accuracy at 12–14 documents: 45.00 / 46.67 Cover-EM, +3.1 / +1.4 over batch 1 |
+| P3 | The learned/feature-based confidence did not beat baselines | Tested six feature signals against a pre-set criterion, plus agreement-based stopping | **Negative.** None qualified; agreement stopping is worse (53–55 docs, lower accuracy). The 90%-precision target is unreachable at about 45% base accuracy |
+| P4 | The fix existed only in the replay | Implemented in the live pipeline (flags, no calibrator needed); 32 tests | **Positive (plumbing).** 5-question live run matches the replay exactly. No test-set result yet |
+| P5, P6 | Is the graph expansion itself useful? Can better evidence close the 12–13% headroom? | Not started | Open; both need GPU |

@@ -89,3 +89,21 @@ class RawConfidence:
     def accepts(stage: str, confidence: float) -> bool:
         del stage, confidence
         return False
+
+
+class FirstAnswerPolicy:
+    """No model and no threshold: any batch that answers is accepted at once.
+
+    The pipeline gives an abstaining batch confidence 0.0 and never asks to accept it, so
+    "accept anything above zero" means "stop at the first batch that answers".
+    """
+
+    @staticmethod
+    def confidence(stage: str, features: dict[str, float]) -> float:
+        del stage, features
+        return 1.0
+
+    @staticmethod
+    def accepts(stage: str, confidence: float) -> bool:
+        del stage
+        return confidence > 0.0

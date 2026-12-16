@@ -14,6 +14,7 @@ from collections import Counter
 from pathlib import Path
 from typing import Callable
 
+from .abstention import MAX_ABSTENTION_TOKENS, is_abstention  # noqa: F401  (re-exported)
 from .metrics import cover_em_f1, evidence_support, normalize
 
 # The same four feature names the live pipeline and fit_calibrator.py use.
@@ -72,37 +73,7 @@ def cluster_answers(answers: list[str]) -> list[list[int]]:
     return clusters
 
 
-# --- abstentions -----------------------------------------------------------
-# The generator often declines to answer ("insufficient information") and does so
-# with very high token probability and agreement. Such a batch is not a confident
-# answer, so it must never be selected, never trigger a stop, and never win a vote.
-
-_ABSTAIN_EXACT = {"", "answer", "none", "unknown", "noanswer", "no answer", "na", "n a"}
-_ABSTAIN_PATTERN = re.compile(
-    r"\b(insufficient|cannot be determined|cannot determine|not determinable|"
-    r"not enough information|no information|information (is )?not available|"
-    r"cannot be answered|unable to (answer|determine)|impossible to determine|"
-    r"information required|"
-    r"(not|none) (provided|specified|mentioned|stated|given|available)|"
-    r"none of (the )?(provided|given))\b"
-)
-
-
-MAX_ABSTENTION_TOKENS = 12
-
-
-def is_abstention(answer: str) -> bool:
-    """True if the answer is a short refusal (or an extraction failure).
-
-    Only short answers count: long hedging sentences that name both entities of a
-    comparison question can still be "correct" under Cover-EM containment, so they
-    are left alone rather than guessed at.
-    """
-    n = normalize(answer)
-    if n in _ABSTAIN_EXACT:
-        return True
-    return len(n.split()) <= MAX_ABSTENTION_TOKENS and bool(_ABSTAIN_PATTERN.search(n))
-
+# --- abstentions: definition lives in abstention.py (shared with the live pipeline) ---
 
 def usable(cands: list[dict]) -> list[dict]:
     """Candidates that actually answer; if every batch abstained, fall back to all of them."""

@@ -38,6 +38,7 @@ class BatchCandidate:
     confidence_features: dict[str, float]
     cluster_count: int
     documents: list[RankedDocument]
+    abstained: bool = False
 
     def serializable(self) -> dict:
         return {
@@ -52,6 +53,7 @@ class BatchCandidate:
             "model_confidence": self.calibrated_confidence,
             "confidence_features": self.confidence_features,
             "cluster_count": self.cluster_count,
+            "abstained": self.abstained,
             "documents": [document.serializable() for document in self.documents],
             "evidence": [document.serializable() for document in self.documents],
         }

@@ -15,7 +15,7 @@ HERE = Path(__file__).resolve().parent
 LEGACY = HERE.parent / "crar_3stage_pipeline"
 sys.path.insert(1, str(LEGACY))
 
-from adaptive_retrieval.confidence import ConfidenceCalibrators, RawConfidence
+from adaptive_retrieval.confidence import ConfidenceCalibrators, FirstAnswerPolicy, RawConfidence
 from adaptive_retrieval.config import ExperimentConfig
 from adaptive_retrieval.metrics import cover_em_f1
 from adaptive_retrieval.pipeline import CalibratedAdaptiveRetrievalPipeline
@@ -74,16 +74,20 @@ def main() -> None:
     if not torch.cuda.is_available() and not args.allow_cpu:
         raise RuntimeError("CUDA is unavailable; use --allow-cpu only for a slow smoke test")
     calibrator_path = args.calibrator or HERE / f"calibration/{run_name}/calibrators.json"
-    calibrators = RawConfidence() if args.collect_calibration else ConfidenceCalibrators.load(
-        str(calibrator_path)
-    )
+    use_calibrator = not args.collect_calibration and not config.stop_on_first_answer
+    if args.collect_calibration:
+        calibrators = RawConfidence()
+    elif config.stop_on_first_answer:
+        calibrators = FirstAnswerPolicy()  # no model and no threshold
+    else:
+        calibrators = ConfidenceCalibrators.load(str(calibrator_path))
     run_dir = args.output_dir / run_name / args.dataset
     run_dir.mkdir(parents=True, exist_ok=True)
     provenance = {
         "method": "car", "dataset": args.dataset, "run_name": run_name,
         "questions": str(questions_path.resolve()), "questions_fingerprint": manifest["fingerprint"],
         "config": config.as_dict(), "collect_calibration": args.collect_calibration,
-        "calibrator": None if args.collect_calibration else {
+        "calibrator": None if not use_calibrator else {
             "path": str(calibrator_path.resolve()), "sha256": digest(calibrator_path),
         },
         "sources": {
