@@ -1,0 +1,22 @@
+{
+  "model": "meta-llama/Llama-3.1-8B-Instruct",
+  "dtype": "bfloat16",
+  "device_map": "auto",
+  "splade_device": "cuda",
+  "ranker_model": "nreimers/mmarco-mMiniLMv2-L12-H384-v1",
+  "ranker_device": "cuda",
+  "ranker_batch_size": 64,
+  "seed": 42,
+  "answer_max_tokens": 256,
+  "confidence_samples": 3,
+  "sampling_temperature": 0.1,
+  "sampling_top_p": 0.9,
+  "splade_pool_size": 100,
+  "batch_size": 10,
+  "document_budget": 100,
+  "neighbors_per_source": 10,
+  "local_files_only": false,
+  "abstention_aware": true,
+  "stop_on_first_answer": true,
+  "expansion": "splade_next"
+}

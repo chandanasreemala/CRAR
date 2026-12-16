@@ -28,6 +28,9 @@ class ExperimentConfig:
     abstention_aware: bool = False
     # P4: stop at the first batch that answers; needs no calibrator. Requires abstention_aware.
     stop_on_first_answer: bool = False
+    # P5: where later batches come from. "graph" = neighbours of processed documents (default);
+    # "splade_next" = the next unused SPLADE ranks (control arm, same budget, no graph).
+    expansion: str = "graph"
 
     @classmethod
     def load(cls, path: str | Path) -> "ExperimentConfig":
@@ -60,6 +63,10 @@ class ExperimentConfig:
             raise ValueError("Sampling temperature and top_p are invalid")
         if self.stop_on_first_answer and not self.abstention_aware:
             raise ValueError("stop_on_first_answer requires abstention_aware")
+        if self.expansion not in {"graph", "splade_next"}:
+            raise ValueError("expansion must be 'graph' or 'splade_next'")
+        if self.expansion == "splade_next" and self.splade_pool_size < self.document_budget:
+            raise ValueError("splade_next needs splade_pool_size >= document_budget")
         if self.dtype not in {"bfloat16", "float16", "float32"}:
             raise ValueError(f"Unsupported dtype: {self.dtype}")
 

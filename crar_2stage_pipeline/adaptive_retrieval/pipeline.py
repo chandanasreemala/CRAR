@@ -158,12 +158,16 @@ class CalibratedAdaptiveRetrievalPipeline:
                 self.config.batch_size,
                 self.config.document_budget - len(processed_ids),
             )
-            fresh, lookups = self._next_batch(
-                source_records, processed_ids, expanded_ids, remaining
-            )
+            if getattr(self.config, "expansion", "graph") == "splade_next":
+                fresh = [d for d in splade if d.doc_id not in processed_ids][:remaining]
+                lookups = []
+            else:
+                fresh, lookups = self._next_batch(
+                    source_records, processed_ids, expanded_ids, remaining
+                )
             graph_trace.extend(lookups)
             if not fresh:
-                stop_reason = "graph_exhausted"
+                stop_reason = "graph_exhausted" if getattr(self.config, "expansion", "graph") == "graph" else "pool_exhausted"
                 break
             ranked = self.ranker.rank(question, fresh)
             cross_encoder_evaluations += len(ranked)

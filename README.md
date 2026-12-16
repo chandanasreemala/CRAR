@@ -123,14 +123,30 @@ the [two-stage instructions](crar_2stage_pipeline/README.md). The two-stage
 runner imports the generator, reranker, retriever, graph reader, and I/O from
 the adjacent three-stage package and shares its prepared splits and indices.
 
-Supply the original SUNAR corpus, dataset files, corpus graph, and reference
-outputs under the three-stage `assets/` directories as described by its
-preparation scripts and the [SUNAR data instructions](https://github.com/VenkteshV/SUNAR).
-Place previously saved Searchain+SUNAR WQA and MQA outputs in
-`assets/reference_results/` under the filenames used by `prepare_splits.py`.
-Build the indices and regenerate split manifests locally so their provenance
-paths match the checkout. The SPLADE pooling source is included. Corpora,
-question datasets, indices, and per-question run logs are external assets.
+Both CRAR runners and all preparation scripts are included in this repository.
+The three-stage retriever reads the pooling function from its bundled
+`assets/source/SPLADE.py`. It extracts that function without importing the
+SUNAR Dexter package. The DRAGIN scripts above are required only for
+rerunning the separate baseline suite.
+
+To reproduce the published experiment setup, place these inputs relative to
+`crar_3stage_pipeline/`:
+
+| Input path | Used by |
+|---|---|
+| `assets/data/wiki_musique_corpus.json` | SPLADE index preparation and both runners |
+| `assets/data/intermediate_outputs/gar_graph.json` | Graph index preparation |
+| `assets/data/2wikimultihopQA/dev.json` | WQA split preparation |
+| `assets/data/musique/dev.json` | MQA split preparation |
+| `assets/data/musique/musique_ans_v1.0_train.jsonl` | MQA split preparation |
+| `assets/reference_results/searchain_sunar_wqa.json` | WQA test question-order check |
+| `assets/reference_results/searchain_sunar_mqa.json` | MQA test question-order check |
+
+Use the [SUNAR data instructions](https://github.com/VenkteshV/SUNAR) for the
+original data and graph. Run `prepare_splits.py`, `prepare_splade.py`, and
+`prepare_graph.py` from the three-stage directory to generate checkout-local
+manifests and indices. The two-stage runner reads those same generated
+artifacts.
 
 ## Next experiment
 
@@ -211,7 +227,6 @@ work is not used as a baseline.
 
 **Next (P1).** Run `audit_replay.py` on the real WQA traces and report which
 features carry signal.
-
 ### 2026-12-16 (later): P1, feature audit on the real WQA traces
 
 **Data.** Tune = `wqa_train/qwen2.5-7b-car` (435 questions; one more failed with
@@ -487,3 +502,19 @@ this policy (GPU time), so there is no test-set number.
 | P3 | The learned/feature-based confidence did not beat baselines | Tested six feature signals against a pre-set criterion, plus agreement-based stopping | **Negative.** None qualified; agreement stopping is worse (53–55 docs, lower accuracy). The 90%-precision target is unreachable at about 45% base accuracy |
 | P4 | The fix existed only in the replay | Implemented in the live pipeline (flags, no calibrator needed); 32 tests | **Positive (plumbing).** 5-question live run matches the replay exactly. No test-set result yet |
 | P5, P6 | Is the graph expansion itself useful? Can better evidence close the 12–13% headroom? | Not started | Open; both need GPU |
+
+### 2026-12-16 (P5): graph neighbours vs the next SPLADE ranks, same stopping rule
+
+**Question.** Does the document graph add anything over simply reading the next SPLADE ranks (11-20, 21-30, ...) when batch 1 refuses? Both arms stop at the first batch that answers, so the budget is matched.
+
+**Setup.** WQA calibration split, Qwen2.5-7B-Instruct, 420 questions with traces in both arms. New config option `expansion` (`graph` default, or `splade_next`); config `configs/wqa_first_answer_splade_next.json`. The graph arm is replayed from the saved forced-collection traces (the live pipeline matched the replay on the 5-question check). Raw output: `replay_results/p5_splade_next_wqa_cal_results.jsonl`.
+
+| Arm | Cover-EM | Mean docs (approx.) |
+|---|---|---|
+| Batch 1 only | 41.90 | 10 |
+| SPLADE next ranks | 44.29 | 13.4 |
+| Graph neighbours | 45.00 | 12.8 |
+
+Graph minus SPLADE-next: +0.71 points, paired bootstrap 95% CI [-0.71, +2.38]. Only the graph was right on 7 questions, only SPLADE-next on 4.
+
+**Reading (negative for the graph claim).** The gain over batch 1 comes from stopping at the first answering batch, not from where the extra documents come from. The graph is not shown to be better than reading deeper SPLADE ranks on this split. Document counts here are approximate (10 per batch used). Single split, single generator; MQA and the test sets are not run.
