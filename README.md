@@ -518,3 +518,23 @@ this policy (GPU time), so there is no test-set number.
 Graph minus SPLADE-next: +0.71 points, paired bootstrap 95% CI [-0.71, +2.38]. Only the graph was right on 7 questions, only SPLADE-next on 4.
 
 **Reading (negative for the graph claim).** The gain over batch 1 comes from stopping at the first answering batch, not from where the extra documents come from. The graph is not shown to be better than reading deeper SPLADE ranks on this split. Document counts here are approximate (10 per batch used). Single split, single generator; MQA and the test sets are not run.
+
+### 2026-12-16 (end of day): summary of today's work and plan for tomorrow
+
+**What was done today (all pushed).**
+- P0-P3 (offline replay and audit on 855 saved WQA traces, 435 train + 420 calibration): features keep their four names. 45% of batches are short refusals ("insufficient information") that score high on `token_confidence` and `answer_consistency`, which inverts those features. A calibrated confidence threshold therefore underperforms; none of six candidate signals beat the parameter-free rule.
+- Working rule: **stop at the first batch that answers** (a short refusal is not an answer). WQA, Qwen2.5-7B: 45.00 / 46.67 Cover-EM at about 12-14 documents, versus batch 1 at 41.90 / 45.29. Same accuracy as processing all 100 documents.
+- P4 (live pipeline): flags `abstention_aware` and `stop_on_first_answer`; a 5-question live smoke test matched the replay exactly. Not an accuracy estimate.
+- 1-sample check (offline): using only the first sample's answer costs about 0.5-1 Cover-EM point (46.21 / 44.05 vs 46.67 / 45.00), so the 3 samples and the four features are needed only for the calibration ablation, not for the stopping rule.
+- P5 (live, 500-question WQA calibration split, new option `expansion: splade_next`): graph 45.00 vs next-SPLADE-ranks 44.29, diff +0.71, CI [-0.71, +2.38]. Not significant: the gain comes from the stopping rule, not from the graph.
+- Tests: 32 pass (dragin env). No test yet covers `expansion: splade_next`.
+- Note: the manifests contain no gold supporting-document ids, so how often evidence is split across batches cannot be measured directly.
+
+**Plan for tomorrow (in this order).**
+1. **P6 (issue #7): evidence carry-over.** Keep the top-k (start with 5) documents so far, by cross-encoder score, in every later batch next to the new 10. Add it as a config option (off by default), a unit test, then run on the WQA calibration split and compare with the P5 arms. Run the command in your own terminal if you prefer; I will give it ready to paste, and I will not poll the run.
+2. **Add the `splade_next` unit test** and rerun the 32 tests.
+3. **Logistic check for the ablation:** fit the confidence model on answering batches only, offline from saved traces (no GPU), so the "classifier does not help" claim stands up to a reviewer.
+4. **P4 held-out run (issue #5):** the untouched WQA and MQA test sets, only after P6 decides which variant is final.
+5. **P5 on MQA:** only if the graph claim is kept.
+
+**Decision to make:** if P6 shows no gain either, the paper is an early-stopping paper (stop at the first answering batch), with the graph reported as a neutral component.

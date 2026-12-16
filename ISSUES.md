@@ -54,3 +54,8 @@ carry top seed documents into later batches (+4.08 pp on WQA in three-stage).
 Hypothesis from P3: the remaining headroom needs better evidence, not better confidence. Keep the top documents found so far (for example the top 5 by cross-encoder score) in every later batch, so the generator sees hop-1 and hop-2 documents together instead of each batch alone. Compare with "stop at the first answering batch" on the same budget. Three-stage CRAR, which kept five seed slots, gained +4.08 pp on WQA.
 
 - P5 (matched-budget graph vs SPLADE-next): run on WQA calibration, graph +0.71 pts, CI [-0.71, +2.38], not significant. See README 2026-12-16 (P5).
+
+## Status at end of 2026-12-16
+- DONE: P0, P1, P2, P3 (closed). P4 code and 5-question live test done; held-out test-set run still open (#5).
+- P5 (#6): WQA calibration run done, graph vs SPLADE-next not significant (+0.71, CI [-0.71, +2.38]); left open for MQA.
+- Tomorrow: P6 carry-over (#7), splade_next unit test, logistic-on-answering-batches check, then P4 held-out run. See README "end of day".
