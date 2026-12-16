@@ -138,3 +138,58 @@ Fit the two-stage selector on the saved WQA training traces and evaluate it
 against Batch 1 on separate questions. If selection improves, compare adaptive
 stopping with a fixed three-batch budget on WQA, reporting Cover-EM, mean
 documents processed, and early-stop precision and coverage.
+
+## Update log
+
+Newest entries are appended at the bottom. Work items are tracked in priority
+order (P0 first) in [ISSUES.md](ISSUES.md).
+
+### 2026-12-16: Offline replay and feature audit (P0)
+
+**Problem.** In the two-stage WQA pilot, raw-confidence selection (35.32%
+Cover-EM) is below simply keeping batch 1 (43.63%), while an any-batch oracle
+reaches 58.83%. Early stopping is also rare: three-stage CRAR accepted 10.7% of
+WQA questions early and none on MQA. Before changing the classifier, we need to
+know which of the four existing features actually predict a correct answer.
+
+**The four features keep their names and meaning:** `token_confidence`,
+`answer_consistency`, `evidence_support`, `max_ranker_relevance`.
+
+**What was added (no GPU, no new model calls).** The forced-collection traces
+already store every batch's answers, samples, documents and ranker scores, so
+the features, selection rules and stopping rules can be re-evaluated on them.
+
+- `adaptive_retrieval/replay.py` recomputes the four features from the traces
+  and reports, for each one, how well it separates correct from incorrect
+  answers (AUROC): pooled across questions (relevant for *stopping*) and within
+  a question (relevant for *choosing a batch*).
+- `audit_replay.py` is the command-line tool. Parameters are chosen on
+  `--tune` traces and reported on `--eval` traces.
+- `tests/test_replay.py` holds the unit tests (synthetic traces).
+
+**One optional change, same feature name.** `answer_consistency` currently
+requires sampled answers to match exactly after normalization, so "Wichita"
+and "Wichita, Kansas" count as different. `--consistency soft` computes the
+same feature while merging answers that contain each other. The default
+(`original`) reproduces the stored values, and no other feature changes.
+
+**Rules compared on the traces (training-free):** keep batch 1; pick the
+highest `token_confidence × answer_consistency` (the current raw rule); keep
+batch 1 unless a later batch beats it by a margin; vote across batches. For
+stopping, a threshold sweep reports Cover-EM against mean documents processed.
+
+**Clarification on the 855 traces.** They are not a test set. They are the
+partial forced-collection runs on the training split (435 of 2,000 questions)
+and the calibration split (420 of 500). The WQA and MQA test sets have not been
+touched by the two-stage pipeline.
+
+**Verified.** Unit tests pass and the tool runs end to end on synthetic traces.
+No real results yet; the saved traces are not on the machine used for this
+change.
+
+**Scope.** Only simple, training-free, easy-to-defend changes are in scope. No
+learned verifier, action router or learned controller. Unpublished related
+work is not used as a baseline.
+
+**Next (P1).** Run `audit_replay.py` on the real WQA traces and report which
+features carry signal.
