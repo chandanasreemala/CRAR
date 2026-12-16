@@ -8,9 +8,9 @@ date here whenever an item changes, and add a matching entry to the README
 |---|---|---|---|
 | P0 | DONE 2026-12-16 | Offline replay harness and feature audit tooling | none |
 | P1 | DONE 2026-12-16 | Run the feature audit on real WQA traces; report which signals carry information | P0 |
-| P2 | TODO (next) | Abstention-aware batch selection and stopping (training-free) | P1 |
-| P3 | TODO | Replace precision-target thresholds with an accuracy-vs-documents stopping curve | P2 |
-| P4 | TODO | Wire the chosen features and rules into the live pipeline; run the held-out test (GPU) | P2, P3 |
+| P2 | DONE 2026-12-16 | Abstention-aware batch selection and stopping (training-free) | P1 |
+| P3 | TODO (next) | Find a feature signal that works among answering batches; keep it only if it beats "stop at the first answering batch" | P2 |
+| P4 | TODO | Port abstention-aware stopping, selection and expansion priority into the live pipeline; run the held-out test (GPU) | P2 |
 | P5 | TODO | Matched-budget control: graph neighbors vs next SPLADE ranks (GPU) | P4 |
 
 ## P0: Offline replay harness and feature audit tooling (DONE 2026-12-16)
@@ -32,11 +32,8 @@ Choose delta and the scorer on tune traces, report on held-out traces. Compare
 batch 1, raw max, incumbent/challenger, and weighted vote. Keep a rule only if
 it beats batch 1 on held-out questions.
 
-## P3: Stopping curve instead of a precision target
-The "90% precision, at least 10 accepted" rule gave 10.7% early exits on WQA and
-0% on MQA (three-stage). Report Cover-EM, mean documents, early-stop rate and
-early-stop precision across a tau sweep; pick tau within a stated accuracy
-tolerance of the full-budget result.
+## P3: Signal among answering batches
+After P2, the replay stopping curve exists and a confidence threshold does not beat the parameter-free rule "stop at the first batch that answers" (about 12-14 documents, about 45-47% Cover-EM on WQA). Among answering batches no feature is a strong signal (AUROC about 0.4-0.64). Try the optional `--consistency soft` and `evidence_support` variants (same feature names) and keep one only if it beats that rule on both splits.
 
 ## P4: Live pipeline and held-out test (GPU)
 Port the winning features and rules into `pipeline.py`, keeping the calibrator

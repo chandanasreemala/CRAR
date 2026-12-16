@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from collections import Counter
 from pathlib import Path
 from typing import Callable
@@ -71,6 +72,44 @@ def cluster_answers(answers: list[str]) -> list[list[int]]:
     return clusters
 
 
+# --- abstentions -----------------------------------------------------------
+# The generator often declines to answer ("insufficient information") and does so
+# with very high token probability and agreement. Such a batch is not a confident
+# answer, so it must never be selected, never trigger a stop, and never win a vote.
+
+_ABSTAIN_EXACT = {"", "answer", "none", "unknown", "noanswer", "no answer", "na", "n a"}
+_ABSTAIN_PATTERN = re.compile(
+    r"\b(insufficient|cannot be determined|cannot determine|not determinable|"
+    r"not enough information|no information|information (is )?not available|"
+    r"cannot be answered|unable to (answer|determine)|impossible to determine|"
+    r"information required|"
+    r"(not|none) (provided|specified|mentioned|stated|given|available)|"
+    r"none of (the )?(provided|given))\b"
+)
+
+
+MAX_ABSTENTION_TOKENS = 12
+
+
+def is_abstention(answer: str) -> bool:
+    """True if the answer is a short refusal (or an extraction failure).
+
+    Only short answers count: long hedging sentences that name both entities of a
+    comparison question can still be "correct" under Cover-EM containment, so they
+    are left alone rather than guessed at.
+    """
+    n = normalize(answer)
+    if n in _ABSTAIN_EXACT:
+        return True
+    return len(n.split()) <= MAX_ABSTENTION_TOKENS and bool(_ABSTAIN_PATTERN.search(n))
+
+
+def usable(cands: list[dict]) -> list[dict]:
+    """Candidates that actually answer; if every batch abstained, fall back to all of them."""
+    kept = [c for c in cands if not c["abstained"]]
+    return kept or cands
+
+
 # --- features -------------------------------------------------------------
 
 CONSISTENCY_VARIANTS = ("original", "soft")
@@ -111,6 +150,7 @@ def annotate(row: dict, consistency: str = "original") -> list[dict]:
             **candidate,
             "features": batch_features(candidate, consistency),
             "label": label(candidate, row),
+            "abstained": is_abstention(candidate["answer"]),
             "docs": len(seen),
         })
     return annotated
@@ -130,12 +170,16 @@ def auroc(scores: list[float], labels: list[int]) -> float | None:
     return wins / (len(positives) * len(negatives))
 
 
-def audit_features(rows: list[list[dict]], names: list[str] = FEATURES) -> dict:
+def audit_features(rows: list[list[dict]], names: list[str] = FEATURES,
+                   exclude_abstentions: bool = False) -> dict:
     """Pooled AUROC (stopping view) and within-question AUROC (selection view)."""
+    if exclude_abstentions:
+        rows = [[c for c in cands if not c["abstained"]] for cands in rows]
+        rows = [cands for cands in rows if cands]
     report: dict[str, dict] = {}
     for scope, picker in (
-        ("batch1", lambda cands: cands[:1]),
-        ("later", lambda cands: cands[1:]),
+        ("batch1", lambda cands: [c for c in cands if c["batch_index"] == 1]),
+        ("later", lambda cands: [c for c in cands if c["batch_index"] > 1]),
         ("all", lambda cands: cands),
     ):
         pooled = [c for cands in rows for c in picker(cands)]
@@ -220,7 +264,7 @@ def select_vote(cands: list[dict], scorer: Scorer, offset: float = 0.0) -> dict:
 
 def replay_stopping(
     cands: list[dict], scorer: Scorer, tau: float,
-    fallback: Callable[[list[dict]], dict],
+    fallback: Callable[[list[dict]], dict], skip_abstentions: bool = False,
 ) -> tuple[dict, int, str]:
     """Stop at the first batch with scorer >= tau, else fall back to a selection policy.
 
@@ -228,6 +272,8 @@ def replay_stopping(
     Returns (selected candidate, documents processed, stop reason).
     """
     for c in cands:
+        if skip_abstentions and c["abstained"]:
+            continue  # a refusal is not a confident answer
         if scorer(c) >= tau:
             return c, c["docs"], f"confident_batch{min(c['batch_index'], 2)}"
     return fallback(cands), cands[-1]["docs"], "exhausted"
@@ -243,8 +289,8 @@ def evaluate_selection(rows: list[list[dict]], chooser: Callable[[list[dict]], d
     }
 
 
-def evaluate_stopping(rows, scorer, tau, fallback) -> dict:
-    outcomes = [replay_stopping(cands, scorer, tau, fallback) for cands in rows]
+def evaluate_stopping(rows, scorer, tau, fallback, skip_abstentions: bool = False) -> dict:
+    outcomes = [replay_stopping(cands, scorer, tau, fallback, skip_abstentions) for cands in rows]
     n = len(rows)
     early = [o for o in outcomes if o[2] != "exhausted"]
     return {
@@ -258,3 +304,51 @@ def evaluate_stopping(rows, scorer, tau, fallback) -> dict:
 
 def oracle(rows: list[list[dict]]) -> float:
     return sum(any(c["label"] for c in cands) for cands in rows) / len(rows)
+
+
+# --- abstention-aware policies and fixed-budget reference -------------------
+
+def aware(chooser: Callable[[list[dict]], dict]) -> Callable[[list[dict]], dict]:
+    """Run any selection rule on the batches that actually answered."""
+    return lambda cands: chooser(usable(cands))
+
+
+def evaluate_fixed_budget(rows: list[list[dict]], batches: int,
+                          chooser: Callable[[list[dict]], dict]) -> dict:
+    """Process exactly the first ``batches`` batches for every question, then choose."""
+    chosen = [chooser(cands[:batches]) for cands in rows]
+    n = len(rows)
+    return {
+        "batches": batches,
+        "cover_em": sum(c["label"] for c in chosen) / n,
+        "mean_docs": sum(cands[:batches][-1]["docs"] for cands in rows) / n,
+    }
+
+
+def abstention_stats(rows: list[list[dict]]) -> dict:
+    cands = [c for q in rows for c in q]
+    flagged = [c for c in cands if c["abstained"]]
+    return {
+        "candidates": len(cands),
+        "abstained": len(flagged),
+        "abstained_rate": len(flagged) / len(cands),
+        "abstained_correct": sum(c["label"] for c in flagged),
+        "batch1_abstained_rate": (
+            sum(c["abstained"] for c in cands if c["batch_index"] == 1)
+            / max(1, sum(1 for c in cands if c["batch_index"] == 1))
+        ),
+        "questions_all_abstained": sum(all(c["abstained"] for c in q) for q in rows),
+    }
+
+
+def paired_bootstrap(a: list[int], b: list[int], samples: int = 5000, seed: int = 0) -> dict:
+    """Paired bootstrap of mean(b) - mean(a) over questions (95% interval)."""
+    import random
+    rng = random.Random(seed)
+    n = len(a)
+    diffs = sorted(
+        sum(b[i] - a[i] for i in (rng.randrange(n) for _ in range(n))) / n
+        for _ in range(samples)
+    )
+    return {"diff": sum(b) / n - sum(a) / n,
+            "lo": diffs[int(0.025 * samples)], "hi": diffs[int(0.975 * samples) - 1]}

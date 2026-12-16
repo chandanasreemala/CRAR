@@ -103,3 +103,59 @@ def test_audit_runs_and_reads_jsonl(tmp_path):
     path = tmp_path / "t.jsonl"
     path.write_text(json.dumps(row(cand(1, "Wichita"))) + "\n")
     assert len(R.read_jsonl(path)) == 1
+
+
+def test_abstention_detector_short_refusals_only():
+    for refusal in ["Insufficient information", "answer", "None", "Cannot be determined from given information",
+                    "There is insufficient information to answer question", "NoAnswer", ""]:
+        assert R.is_abstention(refusal), refusal
+    for real in ["Wichita", "yes", "Paris, France", "Unknown Pleasures", "Michael Nardone"]:
+        assert not R.is_abstention(real), real
+    long_hedge = ("Attila Marosi was not mentioned in any of the provided evidence while Michael Nardone "
+                  "was born in 1337 so we cannot say who was born first")
+    assert not R.is_abstention(long_hedge)  # long sentences are left alone on purpose
+
+
+def abst_row():
+    # batch 1 abstains with sky-high confidence; batch 2 answers correctly; batch 3 answers wrongly.
+    return R.annotate(row(
+        cand(1, "Insufficient information", tc=1.0, cons=1.0),
+        cand(2, "Wichita", tc=0.8, cons=1 / 3, start=10),
+        cand(3, "Dallas", tc=0.9, cons=1.0, start=20),
+    ))
+
+
+def test_abstaining_batch_is_never_selected_or_a_stop():
+    cands = abst_row()
+    assert cands[0]["abstained"] and not cands[1]["abstained"]
+    assert R.select_max(cands, R.raw_scorer)["answer"] == "Insufficient information"  # the old failure
+    assert R.aware(lambda c: R.select_max(c, R.raw_scorer))(cands)["answer"] == "Dallas"
+    assert R.aware(R.select_first)(cands)["answer"] == "Wichita"
+    cand_chosen, docs, reason = R.replay_stopping(cands, R.raw_scorer, 0.2, R.aware(R.select_first),
+                                                  skip_abstentions=True)
+    assert cand_chosen["answer"] == "Wichita" and docs == 4 and reason.startswith("confident")
+    # without skipping, the confident refusal stops the search
+    assert R.replay_stopping(cands, R.raw_scorer, 0.2, R.select_first)[0]["answer"] == "Insufficient information"
+
+
+def test_all_abstain_falls_back_to_all_batches():
+    cands = R.annotate(row(cand(1, "None"), cand(2, "Insufficient information", start=10)))
+    assert R.usable(cands) == cands and R.aware(R.select_first)(cands)["batch_index"] == 1
+
+
+def test_audit_can_exclude_abstentions_and_batch1_scope_uses_batch_index():
+    rows = [abst_row() for _ in range(5)]
+    audit = R.audit_features(rows, exclude_abstentions=True)
+    assert audit["token_confidence"]["pooled_batch1"] is None  # batch 1 abstained everywhere, none left
+    assert audit["token_confidence"]["pooled_later"] is not None
+
+
+def test_fixed_budget_and_bootstrap_and_stats():
+    rows = [abst_row() for _ in range(10)]
+    point = R.evaluate_fixed_budget(rows, 2, R.aware(R.select_first))
+    assert point["mean_docs"] == 4 and point["cover_em"] == 1.0
+    assert R.evaluate_fixed_budget(rows, 1, R.select_first)["cover_em"] == 0.0
+    stats = R.abstention_stats(rows)
+    assert stats["abstained"] == 10 and stats["abstained_correct"] == 0 and stats["batch1_abstained_rate"] == 1.0
+    diff = R.paired_bootstrap([0] * 10, [1] * 10)
+    assert diff["diff"] == 1.0 and diff["lo"] == 1.0 and diff["hi"] == 1.0

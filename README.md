@@ -280,3 +280,83 @@ confident batch, so it should never be selected, never trigger a stop, and
 never win a vote. This keeps the four feature names and needs no training.
 Re-run the selection and stopping rules with abstentions excluded, then test
 on the 420 eval questions and later on the untouched test set.
+
+### 2026-12-16 (later still): P2, abstention-aware selection and stopping
+
+**What was built.** An abstention is a short refusal such as "insufficient
+information", "cannot be determined" or the literal answer "answer" (an
+answer-extraction failure). `replay.is_abstention` detects them, and the
+replay now treats an abstaining batch as a non-answer: never selected, never a
+stop trigger, never a vote. The four feature names and values are unchanged;
+nothing is trained. Only short refusals (12 words or fewer) are flagged,
+because long hedging sentences that name both entities of a comparison question
+can still be marked correct by Cover-EM containment (17 of 1,958 flagged
+answers on tune and 13 of 1,889 on eval are "correct" that way, under 1%).
+The detector was written from the tune answers only.
+
+**Correction to the P1 entry above.** That entry counted abstentions with a
+narrow pattern (28–29%, stated as a lower bound). With the refined detector,
+**45.0% of all batches abstain** on both splits; batch 1 abstains on 9.2%
+(train) and 14.8% (calibration) of questions. The P1 claim that
+`evidence_support` carries strong signal was mostly the detector for
+abstentions: among answering batches only, its signal mostly disappears (below).
+
+**Feature audit on answering batches only** (AUROC; 0.5 = no signal):
+
+| Feature | Eval = calibration: all batches | within question | Eval = train: all batches | within question |
+|---|---:|---:|---:|---:|
+| `token_confidence` | 0.448 | 0.473 | 0.439 | 0.464 |
+| `answer_consistency` | 0.411 | 0.552 | 0.405 | 0.536 |
+| `evidence_support` | 0.470 | 0.592 | 0.428 | 0.520 |
+| `max_ranker_relevance` | 0.569 | 0.637 | 0.523 | 0.628 |
+
+Once refusals are removed, no feature is a strong signal. `token_confidence`
+and `answer_consistency` are still below 0.5 across batches; only
+`max_ranker_relevance` is consistently above 0.5.
+
+**Selection and stopping.** Parameters are chosen on one split and reported on
+the other, then swapped. Intervals are paired-bootstrap 95% over questions
+against keeping batch 1. Each pair of columns is one evaluation split.
+
+| Rule | Docs | Eval = calibration (420) Cover-EM, vs batch 1 | Eval = train (435) Cover-EM, vs batch 1 |
+|---|---:|---|---|
+| Batch 1 | 10 | 41.90 | 45.29 |
+| Highest `token_confidence × answer_consistency` (old raw rule) | 100 | 35.24 (−6.7 [−9.8, −3.6]) | 35.40 (−9.9 [−12.9, −7.1]) |
+| Same, abstentions excluded | 100 | 45.24 (+3.3 [+0.5, +6.2]) | 43.22 (−2.1 [−4.8, +0.5]) |
+| Pre-specified rule: highest weighted score among answering batches | 100 | 44.76 (+2.9 [+1.2, +4.8]) | 47.13 (+1.8 [+0.5, +3.5]) |
+| **Stop at the first batch that answers** | **13.9 / 11.7** | **45.00 (+3.1 [+1.7, +4.8])** | **46.67 (+1.4 [+0.5, +2.5])** |
+| Any-batch oracle | 100 | 57.62 | 60.00 |
+
+**What this shows.**
+
+1. The old raw rule loses 7–10 points because it picks confident refusals; that
+   fully explains why the pilot was worse than batch 1.
+2. Almost all of the gain comes from skipping refusals. Scoring the remaining
+   batches with the features adds nothing reliable (the raw-score variant is
+   +3.3 on one split and −2.1 on the other), so the weighted-score rule is no
+   better than the parameter-free rule.
+3. The parameter-free rule **stop at the first batch that answers** matches the
+   accuracy of processing all 100 documents at about **12–14 documents on
+   average** (88% fewer), and beats batch 1 on both splits. Batch 1 already
+   answers on 86% (calibration) and 91% (train) of questions, so the gain comes
+   from the 9–14% where it refuses and a later batch answers.
+4. Confidence thresholds on top do not help: across the tau sweep Cover-EM stays
+   between 44% and 46% at 15–28 documents, and early-stop precision is only
+   0.43–0.49. The 90% precision target remains unreachable at about 45% base
+   accuracy.
+5. About 12–14 points of headroom to the oracle remain, and the current features
+   cannot find them. The features, not the classifier, are the bottleneck.
+
+**Caveats.** One dataset (WQA), one model, and 420–435 questions per split. The
+"stop at the first answering batch" rule was found after seeing results; it has
+no tuned parameters and holds on both splits, but it still needs the untouched
+test set. Cover-EM can credit long answers that mention both candidates.
+
+Files: `replay_results/wqa_p2_tune-train_eval-calibration.json` and
+`replay_results/wqa_p2_tune-calibration_eval-train.json`. 14 unit tests pass.
+
+**Next.** P3: find a signal that works among answering batches (for example the
+optional `--consistency soft`, and `evidence_support` variants), and keep it
+only if it beats "stop at the first answering batch". P4: port abstention-aware
+stopping, selection and expansion priority (an abstaining batch gets zero
+priority) into `pipeline.py` and run the untouched test sets on GPU.
