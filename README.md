@@ -211,3 +211,72 @@ work is not used as a baseline.
 
 **Next (P1).** Run `audit_replay.py` on the real WQA traces and report which
 features carry signal.
+
+### 2026-12-16 (later): P1, feature audit on the real WQA traces
+
+**Data.** Tune = `wqa_train/qwen2.5-7b-car` (435 questions; one more failed with
+a CUDA out-of-memory error and is not in the traces). Eval =
+`wqa_calibration/qwen2.5-7b-car` (420 questions). Every question has all 10
+batches (100 documents). Features are as stored (`--consistency original`).
+Full output: `crar_2stage_pipeline/replay_results/wqa_original_consistency.json`.
+
+**AUROC of each feature against Cover-EM correctness on the eval traces**
+(0.5 = no signal; below 0.5 = the feature points the wrong way):
+
+| Feature | Batch 1 | Later batches | All batches | Within a question |
+|---|---:|---:|---:|---:|
+| `token_confidence` | 0.522 | 0.362 | 0.398 | 0.392 |
+| `answer_consistency` | 0.539 | 0.381 | 0.424 | 0.452 |
+| `evidence_support` | 0.629 | 0.714 | 0.723 | 0.868 |
+| `max_ranker_relevance` | 0.484 | 0.598 | 0.648 | 0.739 |
+
+**Finding 1: the two generator-confidence features point the wrong way.**
+About 28–29% of all batch answers (28% on eval, 29% on tune; a lower bound) are
+abstentions such as "insufficient information", and about 30% of the answers in
+later batches. The model gives them very high confidence: mean
+`token_confidence` 0.994 and `answer_consistency` 0.86, compared with 0.986 and
+0.82 for real answers. Their accuracy is about 1%. So a batch that confidently
+declines to answer scores higher than a batch that answers, which makes
+`token_confidence` and `answer_consistency` anti-correlated with correctness.
+
+**Finding 2: this explains the pilot.** The current raw rule
+(`token_confidence × answer_consistency`) picks those confident abstentions:
+35.2% Cover-EM against 41.9% for keeping batch 1 (eval). Voting across batches
+with the same score reaches only 11.2%, because the repeated abstention answer
+wins the vote. The expansion priority used during collection
+(`relevance × confidence / cluster_count`) also favored confidently abstaining
+batches, so the traces' expansion order was affected too.
+
+**Finding 3: `evidence_support` and `max_ranker_relevance` carry the signal.**
+Within a question, `evidence_support` ranks the correct batch above a wrong one
+86.8% of the time and `max_ranker_relevance` 73.9%. Part of this is simply
+that an abstention has almost no overlap with the evidence (mean 0.05 against
+0.44–0.75 for real answers), so the next step is to separate the two effects.
+
+**Exploratory selection results on the 420 eval questions** (parameters
+chosen on the 435 tune questions; weights are `AUROC − 0.5` per feature, no
+learning, giving `evidence_support` 0.204 and `max_ranker_relevance` 0.109):
+
+| Rule | Cover-EM |
+|---|---:|
+| Batch 1 | 41.90 |
+| Any-batch oracle | 57.62 |
+| Highest `token_confidence × answer_consistency` | 35.24 |
+| Highest weighted z-score of the two useful features | 44.76 |
+| Same, incumbent/challenger (keep batch 1 unless beaten by δ=0.1) | 44.29 |
+
+The weighted z-score rule is +2.86 pp over batch 1 (paired bootstrap 95% CI
++0.5 to +5.2 pp). Treat it as exploratory: it is one dataset and one split,
+and several rules were compared.
+
+**Stopping.** No rule yet stops early with fewer documents than batch 1 at
+equal accuracy. Raw confidence cannot separate correct from wrong at any
+threshold (early-stop precision 0.36–0.40, the base rate). The weighted rule
+reaches 44.5% Cover-EM at 25.5 documents on average, but early-stop precision
+stays around 0.5, far from the 90% target.
+
+**Next (P2).** Handle abstentions explicitly: an abstaining batch is not a
+confident batch, so it should never be selected, never trigger a stop, and
+never win a vote. This keeps the four feature names and needs no training.
+Re-run the selection and stopping rules with abstentions excluded, then test
+on the 420 eval questions and later on the untouched test set.

@@ -7,8 +7,8 @@ date here whenever an item changes, and add a matching entry to the README
 | # | Status | Title | Depends on |
 |---|---|---|---|
 | P0 | DONE 2026-12-16 | Offline replay harness and feature audit tooling | none |
-| P1 | TODO | Run the feature audit on real WQA traces; report which signals carry information | P0 |
-| P2 | TODO | Fix batch selection with a training-free rule (incumbent/challenger, cross-batch vote) | P1 |
+| P1 | DONE 2026-12-16 | Run the feature audit on real WQA traces; report which signals carry information | P0 |
+| P2 | TODO (next) | Abstention-aware batch selection and stopping (training-free) | P1 |
 | P3 | TODO | Replace precision-target thresholds with an accuracy-vs-documents stopping curve | P2 |
 | P4 | TODO | Wire the chosen features and rules into the live pipeline; run the held-out test (GPU) | P2, P3 |
 | P5 | TODO | Matched-budget control: graph neighbors vs next SPLADE ranks (GPU) | P4 |
@@ -26,7 +26,8 @@ all, within-question), check feature signs, and compare with the logistic model
 and a small gradient-boosted model. If all are similar, the features are the
 bottleneck. Repeat on MQA when traces exist.
 
-## P2: Training-free batch selection
+## P2: Abstention-aware selection and stopping
+P1 showed that about 28% of batch answers are abstentions ("insufficient information") given very high confidence, which inverts `token_confidence` and `answer_consistency`. Treat abstentions as non-answers: never select, stop on, or vote for them.
 Choose delta and the scorer on tune traces, report on held-out traces. Compare
 batch 1, raw max, incumbent/challenger, and weighted vote. Keep a rule only if
 it beats batch 1 on held-out questions.
