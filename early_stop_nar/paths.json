@@ -1,0 +1,11 @@
+{
+  "_comment": "Large shared data files stay where they are (they are data, not code). Relative paths are relative to this folder.",
+  "corpus": "../data/wiki_musique_corpus.json",
+  "graph": "../data/intermediate_outputs/gar_graph.json",
+  "wqa_splade_authors": "../data/intermediate_outputs/wqa_splade.json",
+  "splade_index": "../baseline_experiments/indices/splade",
+  "test_sets": {"wqa": "data/wqa.json", "mqa": "data/mqa.json"},
+  "splade_top100": {"wqa": "data/splade_top100/wqa.json", "mqa": "data/splade_top100/mqa.json"},
+  "cross_encoder": "nreimers/mmarco-mMiniLMv2-L12-H384-v1",
+  "nli_model": "FacebookAI/roberta-large-mnli"
+}

@@ -538,3 +538,12 @@ Graph minus SPLADE-next: +0.71 points, paired bootstrap 95% CI [-0.71, +2.38]. O
 5. **P5 on MQA:** only if the graph claim is kept.
 
 **Decision to make:** if P6 shows no gain either, the paper is an early-stopping paper (stop at the first answering batch), with the graph reported as a neutral component.
+
+### 2026-12-17: new folder `early_stop_nar/`: SUNAR's retrieval plus an early stop
+- Added `early_stop_nar/` (see its README). It copies SUNAR's neighbourhood-aware retrieval unchanged (a generated file, every changed line marked, and a test that runs SUNAR's original and our copy side by side) and adds one rule after each batch: stop if the batch's answer is not a refusal. If every batch refuses, SUNAR's own final step answers.
+- One runner covers SUNAR and ours, plain or with Self-Ask (+MER). Baselines (No-RAG, Single-RAG, FLARE, DRAGIN) were copied into the folder with only paths changed. Only SUNAR's test sets are used (WQA 1,200, MQA 1,252); there are no training or calibration questions.
+- Every existing result (baselines, the SUNAR authors' saved outputs, three-stage CRAR) is rescored with one scorer into one README table, with "not run" rows for the missing runs.
+- Findings: the saved "Searchain + SUNAR" outputs re-answer the SUNAR authors' saved evidence and are not full SUNAR runs; three-stage CRAR MQA is 15.65 (not 20.21) when scored with the single gold answer SUNAR uses.
+- Pilot (32 WQA questions, Qwen2.5-7B): 54.8% of sampled answers under SUNAR's prompt are refusals. Ours replayed from the SUNAR run: 43.75 Cover-EM at 35.8 documents and 2.3 LLM calls, against SUNAR 46.88 at 100 documents and 8 calls. Too few questions to separate accuracy; the full runs are issues #8-#16 (see ISSUES.md).
+- The refusal rule has no length limit (the user's choice); the old two-stage code's 12-word limit is a setting.
+- `crar_2stage_pipeline` is unchanged (kept for a later comparison with the four trained features).

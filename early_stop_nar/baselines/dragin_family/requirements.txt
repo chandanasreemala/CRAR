@@ -1,0 +1,4 @@
+-r ../../DRAGIN/requirements.txt
+
+# Install the English pipeline separately after installing these packages:
+# python -m spacy download en_core_web_sm

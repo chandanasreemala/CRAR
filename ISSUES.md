@@ -59,3 +59,20 @@ Hypothesis from P3: the remaining headroom needs better evidence, not better con
 - DONE: P0, P1, P2, P3 (closed). P4 code and 5-question live test done; held-out test-set run still open (#5).
 - P5 (#6): WQA calibration run done, graph vs SPLADE-next not significant (+0.71, CI [-0.71, +2.38]); left open for MQA.
 - Tomorrow: P6 carry-over (#7), splade_next unit test, logistic-on-answering-batches check, then P4 held-out run. See README "end of day".
+
+## New pipeline (2026-12-17): `early_stop_nar/`
+The main experiment moved to `early_stop_nar/`: SUNAR's retrieval code unchanged plus the training-free stop "stop at the first batch whose answer is not a refusal", compared with SUNAR on the same model and test sets. P0-P3 above are done and closed on GitHub. P4-P6 belong to the old two-stage design; they stay open and are superseded in practice by N2-N5 (close them if you agree).
+
+| # | GitHub | Status | Title | Depends on |
+|---|---|---|---|---|
+| N1 | #8 | TODO | Check the 10% of sampled answers with no `[Final Answer]` line | none |
+| N2 | #9 | TODO (GPU) | Full runs, Qwen2.5-7B: SUNAR plain vs ours plain, WQA and MQA | N1 |
+| N3 | #10 | TODO (GPU) | Same on Llama-3.1-8B | N1 |
+| N4 | #11 | TODO (GPU) | Self-Ask (+MER): SUNAR vs ours | N2 |
+| N5 | #12 | TODO | Analysis: refusal-limit and 1-sample ablations, confidence intervals, random-stop control | N2 |
+| N6 | #13 | TODO (GPU) | Finish incomplete Qwen baselines (Single-RAG, DRAGIN) | none |
+| N7 | #14 | BLOCKED | SearChain + SUNAR / + ours (SearChain code missing) | none |
+| N8 | #15 | TODO | GPT-3.5-turbo rows (needs an OpenAI key) | none |
+| N9 | #16 | FUTURE | Trained four-feature confidence vs the refusal rule, same test sets | N2 |
+
+Done on 2026-12-17: folder built, tests pass (14), test sets and SPLADE lists frozen, every old result rescored into one table, 32-question pilot read (SUNAR's prompt produces refusals, 54.8% of sampled answers), refusal length limit removed by the user's choice.

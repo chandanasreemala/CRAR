@@ -1,0 +1,595 @@
+{
+  "_comment": [
+    "Every row of the README results table, run or not. scripts/results_table.py rescored each source with nar_pipeline/metrics.py.",
+    "kind: dragin_family = baselines runner results.jsonl; sunar_json = SUNAR-style list aligned with the test set;",
+    "crar3 = three-stage CRAR results.jsonl; nar = a run of scripts/run_nar.py (prediction picks the answer variant); reported = numbers quoted from a paper.",
+    "Paths starting with 'SUNAR/' are relative to the SUNAR folder; other paths are relative to early_stop_nar/. A row without a source is a run still to do.",
+    "llm_calls_note explains cost where the runner did not count it."
+  ],
+  "models": {
+    "qwen": "Qwen/Qwen2.5-7B-Instruct",
+    "llama": "meta-llama/Llama-3.1-8B-Instruct",
+    "gpt35": "gpt-3.5-turbo"
+  },
+  "groups": [
+    {
+      "title": "Adaptive-retrieval baselines (DRAGIN code: baselines/dragin_family)",
+      "rows": [
+        {
+          "method": "No-RAG",
+          "model": "llama",
+          "wqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs/wqa/wo-rag/llama"
+          },
+          "mqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs/mqa/wo-rag/llama"
+          }
+        },
+        {
+          "method": "No-RAG",
+          "model": "qwen",
+          "wqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs/wqa/wo-rag/qwen"
+          },
+          "mqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs/mqa/wo-rag/qwen/mqa/wo-rag"
+          }
+        },
+        {
+          "method": "No-RAG",
+          "model": "gpt35",
+          "note": "n/a: the DRAGIN code runs local Hugging Face models only"
+        },
+        {
+          "method": "Single-RAG",
+          "model": "llama",
+          "wqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs/wqa/sr-rag/llama"
+          },
+          "mqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs/mqa/sr-rag/llama"
+          }
+        },
+        {
+          "method": "Single-RAG",
+          "model": "qwen",
+          "wqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs/wqa/sr-rag/qwen/wqa/sr-rag"
+          },
+          "mqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs/mqa/sr-rag/qwen/mqa/sr-rag"
+          },
+          "note": "incomplete: 25 WQA and 4 MQA questions hit GPU out-of-memory; rerun to resume"
+        },
+        {
+          "method": "Single-RAG",
+          "model": "gpt35",
+          "note": "n/a: the DRAGIN code runs local Hugging Face models only"
+        },
+        {
+          "method": "FLARE (threshold 0.1)",
+          "model": "llama",
+          "wqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs/wqa/flare"
+          },
+          "mqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs/mqa/flare"
+          }
+        },
+        {
+          "method": "FLARE (threshold 0.1)",
+          "model": "qwen",
+          "wqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs_qwen2.5_7b/wqa/flare"
+          },
+          "mqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs_qwen2.5_7b/mqa/flare"
+          }
+        },
+        {
+          "method": "FLARE (threshold 0.1)",
+          "model": "gpt35",
+          "note": "n/a: needs token probabilities from a local model"
+        },
+        {
+          "method": "DRAGIN (threshold 1.0)",
+          "model": "llama",
+          "wqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs/wqa/dragin"
+          },
+          "mqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs/mqa/dragin"
+          }
+        },
+        {
+          "method": "DRAGIN (threshold 0.8, code default)",
+          "model": "llama",
+          "wqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs_dragin_threshold_0.8/wqa/dragin"
+          },
+          "mqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs_dragin_threshold_0.8/mqa/dragin"
+          }
+        },
+        {
+          "method": "DRAGIN (threshold 0.1)",
+          "model": "llama",
+          "wqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs_dragin_threshold_0.1/wqa/dragin"
+          },
+          "mqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs_dragin_threshold_0.1/mqa/dragin"
+          }
+        },
+        {
+          "method": "DRAGIN (threshold 0.8, code default)",
+          "model": "qwen",
+          "wqa": {
+            "kind": "dragin_family",
+            "path": "SUNAR/baseline_experiments/outputs_qwen2.5_7b/wqa/dragin"
+          },
+          "note": "incomplete: only 5 WQA questions were run; MQA not run"
+        },
+        {
+          "method": "DRAGIN",
+          "model": "gpt35",
+          "note": "n/a: needs attention weights from a local model"
+        }
+      ]
+    },
+    {
+      "title": "SUNAR (the main baseline)",
+      "rows": [
+        {
+          "method": "SUNAR paper, Table 1 (Self-Ask + NAR + uncertainty feedback + MER)",
+          "model": "gpt35",
+          "wqa": {
+            "kind": "reported",
+            "cover_em": 54.83
+          },
+          "mqa": {
+            "kind": "reported",
+            "cover_em": 32.75
+          },
+          "note": "reported in the paper, not re-run here"
+        },
+        {
+          "method": "SUNAR paper, Table 3 (same pipeline)",
+          "model": "llama",
+          "wqa": {
+            "kind": "reported",
+            "cover_em": 39.52
+          },
+          "mqa": {
+            "kind": "reported",
+            "cover_em": 13.82
+          },
+          "note": "reported in the paper, not re-run here"
+        },
+        {
+          "method": "SUNAR authors' released outputs (Self-Ask + NAR + MER)",
+          "model": "gpt35",
+          "wqa": {
+            "kind": "sunar_json",
+            "path": "SUNAR/data/sunar_searchain_saved_evidences.json",
+            "field": "meta_reasoner_answer"
+          },
+          "mqa": {
+            "kind": "sunar_json",
+            "path": "SUNAR/data/sunar_searchchain_saved_evidences_mqa.json",
+            "field": "meta_reasoner_answer"
+          },
+          "note": "outputs shipped with SUNAR's code; the model is presumably gpt-3.5-turbo (WQA matches the paper's 54.83 exactly)"
+        },
+        {
+          "method": "SUNAR full local run, run_sunar.py (Self-Ask + NAR + MER)",
+          "model": "llama",
+          "wqa": {
+            "kind": "sunar_json",
+            "path": "SUNAR/sunar_wqa.json",
+            "field": "meta_reasoner_answer"
+          },
+          "note": "MQA not run (SUNAR's code has no MQA script)"
+        },
+        {
+          "method": "MER only, re-run on the authors' saved evidence (run_searchain_sunar.py)",
+          "model": "llama",
+          "wqa": {
+            "kind": "sunar_json",
+            "path": "SUNAR/searchain_sunar_outputs/llama/searchain_sunar_wqa.json",
+            "field": "meta_reasoner_answer"
+          },
+          "mqa": {
+            "kind": "sunar_json",
+            "path": "SUNAR/searchain_sunar_outputs/llama/searchain_sunar_mqa.json",
+            "field": "meta_reasoner_answer"
+          },
+          "note": "NOT a full SUNAR run: retrieval and reasoning path come from the authors' saved run; only the final answer step used this model"
+        },
+        {
+          "method": "MER only, re-run on the authors' saved evidence (run_searchain_sunar.py)",
+          "model": "qwen",
+          "wqa": {
+            "kind": "sunar_json",
+            "path": "SUNAR/searchain_sunar_outputs/qwen/searchain_sunar_wqa.json",
+            "field": "meta_reasoner_answer"
+          },
+          "mqa": {
+            "kind": "sunar_json",
+            "path": "SUNAR/searchain_sunar_outputs/qwen/searchain_sunar_mqa.json",
+            "field": "meta_reasoner_answer"
+          },
+          "note": "NOT a full SUNAR run (see the Llama row)"
+        },
+        {
+          "method": "SUNAR paper, Table 1, without query understanding (plain)",
+          "model": "gpt35",
+          "wqa": {
+            "kind": "reported",
+            "cover_em": 40.96
+          },
+          "mqa": {
+            "kind": "reported",
+            "cover_em": 21.32
+          },
+          "note": "reported in the paper; the paper's counterpart of 'SUNAR, plain'"
+        },
+        {
+          "method": "SUNAR, plain (no decomposition)",
+          "model": "qwen",
+          "wqa": {
+            "kind": "nar",
+            "run": "qwen2.5-7b-instruct/wqa/sunar-plain",
+            "prediction": "plain"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "qwen2.5-7b-instruct/mqa/sunar-plain",
+            "prediction": "plain"
+          }
+        },
+        {
+          "method": "SUNAR, plain (no decomposition)",
+          "model": "llama",
+          "wqa": {
+            "kind": "nar",
+            "run": "llama-3.1-8b-instruct/wqa/sunar-plain",
+            "prediction": "plain"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "llama-3.1-8b-instruct/mqa/sunar-plain",
+            "prediction": "plain"
+          }
+        },
+        {
+          "method": "SUNAR, plain (no decomposition)",
+          "model": "gpt35",
+          "wqa": {
+            "kind": "nar",
+            "run": "gpt-3.5-turbo/wqa/sunar-plain",
+            "prediction": "plain"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "gpt-3.5-turbo/mqa/sunar-plain",
+            "prediction": "plain"
+          }
+        },
+        {
+          "method": "SUNAR, Self-Ask (before MER)",
+          "model": "qwen",
+          "wqa": {
+            "kind": "nar",
+            "run": "qwen2.5-7b-instruct/wqa/sunar-selfask",
+            "prediction": "selfask"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "qwen2.5-7b-instruct/mqa/sunar-selfask",
+            "prediction": "selfask"
+          }
+        },
+        {
+          "method": "SUNAR, Self-Ask + MER (full SUNAR)",
+          "model": "qwen",
+          "wqa": {
+            "kind": "nar",
+            "run": "qwen2.5-7b-instruct/wqa/sunar-selfask",
+            "prediction": "selfask+mer"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "qwen2.5-7b-instruct/mqa/sunar-selfask",
+            "prediction": "selfask+mer"
+          }
+        },
+        {
+          "method": "SUNAR, Self-Ask (before MER)",
+          "model": "llama",
+          "wqa": {
+            "kind": "nar",
+            "run": "llama-3.1-8b-instruct/wqa/sunar-selfask",
+            "prediction": "selfask"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "llama-3.1-8b-instruct/mqa/sunar-selfask",
+            "prediction": "selfask"
+          }
+        },
+        {
+          "method": "SUNAR, Self-Ask + MER (full SUNAR)",
+          "model": "llama",
+          "wqa": {
+            "kind": "nar",
+            "run": "llama-3.1-8b-instruct/wqa/sunar-selfask",
+            "prediction": "selfask+mer"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "llama-3.1-8b-instruct/mqa/sunar-selfask",
+            "prediction": "selfask+mer"
+          }
+        },
+        {
+          "method": "SUNAR, Self-Ask (before MER)",
+          "model": "gpt35",
+          "wqa": {
+            "kind": "nar",
+            "run": "gpt-3.5-turbo/wqa/sunar-selfask",
+            "prediction": "selfask"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "gpt-3.5-turbo/mqa/sunar-selfask",
+            "prediction": "selfask"
+          }
+        },
+        {
+          "method": "SUNAR, Self-Ask + MER (full SUNAR)",
+          "model": "gpt35",
+          "wqa": {
+            "kind": "nar",
+            "run": "gpt-3.5-turbo/wqa/sunar-selfask",
+            "prediction": "selfask+mer"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "gpt-3.5-turbo/mqa/sunar-selfask",
+            "prediction": "selfask+mer"
+          }
+        },
+        {
+          "method": "SearChain + SUNAR (+ MER), full run",
+          "model": "qwen",
+          "note": "blocked: SearChain's decomposition code is not in this workspace (run_searchain_sunar.py only re-answers saved evidence)"
+        },
+        {
+          "method": "SearChain + SUNAR (+ MER), full run",
+          "model": "llama",
+          "note": "blocked: see the Qwen row"
+        },
+        {
+          "method": "SearChain + SUNAR (+ MER), full run",
+          "model": "gpt35",
+          "wqa": {
+            "kind": "reported",
+            "cover_em": 55.5
+          },
+          "mqa": {
+            "kind": "reported",
+            "cover_em": 30.43
+          },
+          "note": "paper Table 2, reported only"
+        }
+      ]
+    },
+    {
+      "title": "Ours: SUNAR's NAR + stop at the first batch that answers",
+      "rows": [
+        {
+          "method": "Ours, plain (no decomposition)",
+          "model": "qwen",
+          "wqa": {
+            "kind": "nar",
+            "run": "qwen2.5-7b-instruct/wqa/ours-plain",
+            "prediction": "plain"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "qwen2.5-7b-instruct/mqa/ours-plain",
+            "prediction": "plain"
+          }
+        },
+        {
+          "method": "Ours, plain (no decomposition)",
+          "model": "llama",
+          "wqa": {
+            "kind": "nar",
+            "run": "llama-3.1-8b-instruct/wqa/ours-plain",
+            "prediction": "plain"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "llama-3.1-8b-instruct/mqa/ours-plain",
+            "prediction": "plain"
+          }
+        },
+        {
+          "method": "Ours, plain (no decomposition)",
+          "model": "gpt35",
+          "wqa": {
+            "kind": "nar",
+            "run": "gpt-3.5-turbo/wqa/ours-plain",
+            "prediction": "plain"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "gpt-3.5-turbo/mqa/ours-plain",
+            "prediction": "plain"
+          }
+        },
+        {
+          "method": "Ours, Self-Ask (before MER)",
+          "model": "qwen",
+          "wqa": {
+            "kind": "nar",
+            "run": "qwen2.5-7b-instruct/wqa/ours-selfask",
+            "prediction": "selfask"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "qwen2.5-7b-instruct/mqa/ours-selfask",
+            "prediction": "selfask"
+          }
+        },
+        {
+          "method": "Ours, Self-Ask + MER",
+          "model": "qwen",
+          "wqa": {
+            "kind": "nar",
+            "run": "qwen2.5-7b-instruct/wqa/ours-selfask",
+            "prediction": "selfask+mer"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "qwen2.5-7b-instruct/mqa/ours-selfask",
+            "prediction": "selfask+mer"
+          }
+        },
+        {
+          "method": "Ours, Self-Ask (before MER)",
+          "model": "llama",
+          "wqa": {
+            "kind": "nar",
+            "run": "llama-3.1-8b-instruct/wqa/ours-selfask",
+            "prediction": "selfask"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "llama-3.1-8b-instruct/mqa/ours-selfask",
+            "prediction": "selfask"
+          }
+        },
+        {
+          "method": "Ours, Self-Ask + MER",
+          "model": "llama",
+          "wqa": {
+            "kind": "nar",
+            "run": "llama-3.1-8b-instruct/wqa/ours-selfask",
+            "prediction": "selfask+mer"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "llama-3.1-8b-instruct/mqa/ours-selfask",
+            "prediction": "selfask+mer"
+          }
+        },
+        {
+          "method": "Ours, Self-Ask (before MER)",
+          "model": "gpt35",
+          "wqa": {
+            "kind": "nar",
+            "run": "gpt-3.5-turbo/wqa/ours-selfask",
+            "prediction": "selfask"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "gpt-3.5-turbo/mqa/ours-selfask",
+            "prediction": "selfask"
+          }
+        },
+        {
+          "method": "Ours, Self-Ask + MER",
+          "model": "gpt35",
+          "wqa": {
+            "kind": "nar",
+            "run": "gpt-3.5-turbo/wqa/ours-selfask",
+            "prediction": "selfask+mer"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "gpt-3.5-turbo/mqa/ours-selfask",
+            "prediction": "selfask+mer"
+          }
+        },
+        {
+          "method": "Ours, SearChain + MER",
+          "model": "qwen",
+          "note": "blocked: needs SearChain's decomposition code (see SUNAR rows)"
+        }
+      ]
+    },
+    {
+      "title": "Earlier CRAR versions and ablations",
+      "rows": [
+        {
+          "method": "Three-stage CRAR (plain-crar, XGBoost, 2K training queries)",
+          "model": "qwen",
+          "wqa": {
+            "kind": "crar3",
+            "path": "SUNAR/crar_3stage_pipeline/outputs_v3/qwen2.5-7b-xgb-2k/plain-crar/wqa"
+          },
+          "mqa": {
+            "kind": "crar3",
+            "path": "SUNAR/crar_3stage_pipeline/outputs_v3/qwen2.5-7b-xgb-2k/plain-crar/mqa"
+          },
+          "note": "earlier design; uses its own NAR, not SUNAR's"
+        },
+        {
+          "method": "Two-stage CRAR, four features (trained), on the test sets",
+          "model": "qwen",
+          "note": "ablation, not run on the test sets yet (only on its own training traces)"
+        },
+        {
+          "method": "Ablation: ours, plain, evidence-only prompt",
+          "model": "qwen",
+          "wqa": {
+            "kind": "nar",
+            "run": "qwen2.5-7b-instruct/wqa/ours-plain-evidence_prompt",
+            "prediction": "plain"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "qwen2.5-7b-instruct/mqa/ours-plain-evidence_prompt",
+            "prediction": "plain"
+          },
+          "note": "run only if the pilot shows SUNAR's prompt rarely refuses"
+        },
+        {
+          "method": "Ablation: ours, plain, 1 sample per batch (no NLI feedback)",
+          "model": "qwen",
+          "wqa": {
+            "kind": "nar",
+            "run": "qwen2.5-7b-instruct/wqa/ours-plain-samples1",
+            "prediction": "plain"
+          },
+          "mqa": {
+            "kind": "nar",
+            "run": "qwen2.5-7b-instruct/mqa/ours-plain-samples1",
+            "prediction": "plain"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+{
+  "corpus": {
+    "path": "/home/csmala/adaptive_rag/SUNAR/data/wiki_musique_corpus.json",
+    "sha256": "4a32ea3c1b25bf5aca3c92182ea7d15d965c868662a27def70596690a93ed310",
+    "documents": 563424
+  },
+  "qrels_mode": "supporting",
+  "datasets": {
+    "wqa": {
+      "questions": 1200,
+      "retrieval_ground_truth_available": true,
+      "questions_with_missing_corpus_titles": 0,
+      "answer_differences": 1
+    },
+    "mqa": {
+      "questions": 1252,
+      "retrieval_ground_truth_available": true,
+      "questions_with_missing_corpus_titles": 0,
+      "answer_differences": 6
+    }
+  }
+}
