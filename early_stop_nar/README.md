@@ -355,6 +355,13 @@ the batches our method would see. No errors in the 50 questions.
 
 ## Update log
 
+### 2026-12-21: experiment re-planned
+- The paper now asks whether a refusal predicts that more retrieval helps.
+  New work is in issues #17 to #23; the order is in `ISSUES.md`.
+- An early stop changes the answer source as well as the depth, so both are
+  now compared separately (issues #18 and #20).
+- Closed #5, #6, #7 (old two-stage design) and #12 (replaced).
+
 ### 2026-12-21: raw text kept for samples without a final-answer line
 - Each batch record now has `unmarked_samples`. It changes no answers.
 - Pilot check: 3 of SUNAR's 50 final answers lack the line because they are cut

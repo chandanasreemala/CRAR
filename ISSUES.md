@@ -76,3 +76,14 @@ The main experiment moved to `early_stop_nar/`: SUNAR's retrieval code unchanged
 | N9 | #16 | FUTURE | Trained four-feature confidence vs the refusal rule, same test sets | N2 |
 
 Done on 2026-12-17: folder built, tests pass (14), test sets and SPLADE lists frozen, every old result rescored into one table, 32-question pilot read (SUNAR's prompt produces refusals, 54.8% of sampled answers), refusal length limit removed by the user's choice.
+
+## Re-plan (2026-12-21)
+Closed as not planned: #5, #6, #7 (old two-stage design). Closed as replaced: #12 (by #20 and #22).
+Order of work:
+1. #8 missing final-answer lines, #17 token logging
+2. #18 boundary answers, tested on the pilot
+3. #9 full SUNAR runs on Qwen (GPU), then #18 on them
+4. #19 step table, #20 policy table and figure
+5. #21 verification baseline, #22 ablations, #13 baselines
+6. #10 Llama, #11 Self-Ask
+Alongside: #23 framing. Waiting: #14 (code), #15 (key), #16 (future).
