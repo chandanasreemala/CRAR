@@ -90,7 +90,7 @@ def nar_record(run: dict) -> dict:
     batches = []
     for k, batch in enumerate(trace["batches"]):
         entry = {"batch": k + 1, "pool": batch["pool"], "doc_ids": batch["doc_ids"],
-                 "ce_scores": [round(s, 5) for s in batch["ce_scores"]],
+                 "ce_scores": batch["ce_scores"],
                  "penalty": batch["penalty"], "docs_scored": batch["docs_scored"]}
         if k < len(decisions):
             entry.update(decisions[k])

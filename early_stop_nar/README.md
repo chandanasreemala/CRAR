@@ -355,6 +355,15 @@ the batches our method would see. No errors in the 50 questions.
 
 ## Update log
 
+### 2026-12-21: answer after every batch
+- New `scripts/boundary_answers.py` (#18): from a finished SUNAR plain run it
+  answers from the top 10 documents as they stood after each batch.
+  `python scripts/boundary_answers.py <run folder>`; `--check-only` needs no GPU.
+- It uses SUNAR's own answer settings, with the same seed at every depth.
+- On the pilot the rebuilt final top 10 matches SUNAR's for 50 of 50 questions.
+- Runs now save cross-encoder scores without rounding, so the rebuild is exact.
+- Not yet run with the model.
+
 ### 2026-12-21: tokens logged; missing final-answer lines explained
 - Every run now records `prompt_tokens` and `generated_tokens`, per question and
   per batch (#17). Counted in `llm_engines.py`; SUNAR's engine is unchanged.
