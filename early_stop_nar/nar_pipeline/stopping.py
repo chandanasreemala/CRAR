@@ -133,6 +133,7 @@ class AbstentionStopper:
             "refusal": refusal,
             "sample_answers": per_sample,
             "samples_without_final_answer": sum(not _FINAL.search(str(s)) for s in samples),
+            "unmarked_samples": [str(s) for s in samples if not _FINAL.search(str(s))],  # raw text, to check truncation
         })
         if not refusal:
             self.stopped, self.answer = True, answer

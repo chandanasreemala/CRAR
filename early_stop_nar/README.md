@@ -355,6 +355,12 @@ the batches our method would see. No errors in the 50 questions.
 
 ## Update log
 
+### 2026-12-21: raw text kept for samples without a final-answer line
+- Each batch record now has `unmarked_samples`. It changes no answers.
+- Pilot check: 3 of SUNAR's 50 final answers lack the line because they are cut
+  off mid-sentence (likely the 256-token limit); the whole text is then scored,
+  and Cover-EM counted 2 of them as correct.
+
 ### 2026-12-21: pilot completed at 50 questions
 - The pilot table now covers 50 questions (was 32). The conclusion is
   unchanged: SUNAR's prompt produces refusals, so it stays.
