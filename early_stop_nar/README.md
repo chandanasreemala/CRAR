@@ -355,6 +355,17 @@ the batches our method would see. No errors in the 50 questions.
 
 ## Update log
 
+### 2026-12-21: tokens logged; missing final-answer lines explained
+- Every run now records `prompt_tokens` and `generated_tokens`, per question and
+  per batch (#17). Counted in `llm_engines.py`; SUNAR's engine is unchanged.
+  Checked by a unit test, not yet by a GPU run.
+- Samples without a `[Final Answer]:` line are cut off by SUNAR's 256-token
+  limit (#8): all 5 outputs that could be inspected (3 pilot final answers,
+  2 smoke-test samples) are exactly 256 tokens. In the pilot 380 of 3,500
+  samples (10.9%) lack the line. If they were ignored instead of counted as
+  refusals, 36 of 207 refusing batches would count as answering. Whether to
+  keep the limit is still open.
+
 ### 2026-12-21: experiment re-planned
 - The paper now asks whether a refusal predicts that more retrieval helps.
   New work is in issues #17 to #23; the order is in `ISSUES.md`.

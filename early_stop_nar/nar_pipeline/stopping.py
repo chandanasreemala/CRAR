@@ -120,8 +120,9 @@ class AbstentionStopper:
     Self-Ask variant). It remembers the answer it stopped on.
     """
 
-    def __init__(self, max_words: int | None = None):
+    def __init__(self, max_words: int | None = None, usage=None):
         self.max_words = max_words
+        self.usage = usage  # returns the token counts of the batch just answered
         self.stopped = False
         self.answer = ""
         self.decisions: list[dict] = []
@@ -134,6 +135,7 @@ class AbstentionStopper:
             "sample_answers": per_sample,
             "samples_without_final_answer": sum(not _FINAL.search(str(s)) for s in samples),
             "unmarked_samples": [str(s) for s in samples if not _FINAL.search(str(s))],  # raw text, to check truncation
+            **(self.usage() if self.usage else {}),
         })
         if not refusal:
             self.stopped, self.answer = True, answer

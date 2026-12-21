@@ -190,7 +190,7 @@ def main():
         sunar_nar.setup(llm, cross_enc, nli_tok, nli_model, args.batch_prompt)
         import functools
         stopper_class = AbstentionStopper if args.method == "ours" else RecordOnlyStopper
-        make_stopper = functools.partial(stopper_class, max_words=args.max_refusal_words)
+        make_stopper = functools.partial(stopper_class, max_words=args.max_refusal_words, usage=lambda: llm.last_sampled)
         runner = sunar_nar.run_plain if args.reasoning == "plain" else sunar_nar.run_selfask
         log = (run_dir / "sunar_stdout.log").open("a") if args.keep_sunar_stdout else open(os.devnull, "w")
 

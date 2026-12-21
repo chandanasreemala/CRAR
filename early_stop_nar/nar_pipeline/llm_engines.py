@@ -6,7 +6,11 @@ through `LlamaEngine`, so this factory does the same.
 
 `CountingLLM` wraps an engine without changing it. It records how many
 generation calls were made and how many sequences were sampled, which is the
-cost our early stop is meant to save.
+cost our early stop is meant to save. It also counts tokens by re-encoding the
+prompt and the returned texts with the engine's own tokenizer: prompt tokens
+once per call, generated tokens summed over all sampled sequences. Text cut at a
+stop marker (Self-Ask steps) is counted after the cut, so it is a slight
+undercount there. The OpenAI engine has no local tokenizer: tokens stay None.
 """
 from __future__ import annotations
 
@@ -31,14 +35,29 @@ class CountingLLM:
         self.engine = engine
         self.top_n = engine.top_n
         self.is_openai = is_openai
+        self.tokenizer = getattr(getattr(engine, "pipeline", None), "tokenizer", None)
         self.reset()
 
     def reset(self) -> None:
         self.calls = 0
         self.sequences = 0
+        self.prompt_tokens = self.generated_tokens = 0 if self.tokenizer else None
+        self.last_sampled: dict = {}  # tokens of the latest multi-sample (batch) call
 
     def snapshot(self) -> dict:
-        return {"llm_calls": self.calls, "llm_sequences": self.sequences}
+        return {"llm_calls": self.calls, "llm_sequences": self.sequences,
+                "prompt_tokens": self.prompt_tokens, "generated_tokens": self.generated_tokens}
+
+    def _tokens(self, user_prompt, system_prompt, texts) -> dict:
+        if not self.tokenizer:
+            return {}
+        messages = [{"role": "system", "content": system_prompt}, {"role": "user", "content": user_prompt}]
+        prompt = self.tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        count = lambda text: len(self.tokenizer.encode(text, add_special_tokens=False))
+        used = {"prompt_tokens": count(prompt), "generated_tokens": sum(count(t) for t in texts)}
+        self.prompt_tokens += used["prompt_tokens"]
+        self.generated_tokens += used["generated_tokens"]
+        return used
 
     def _count(self, n: int) -> None:
         self.calls += 1
@@ -51,12 +70,18 @@ class CountingLLM:
 
     def get_chat_completion(self, user_prompt, system_prompt, stop):
         self._count(self._single_n())
-        return self.engine.get_chat_completion(user_prompt, system_prompt, stop)
+        text = self.engine.get_chat_completion(user_prompt, system_prompt, stop)
+        self._tokens(user_prompt, system_prompt, [text])
+        return text
 
     def get_chat_completion_without_stop(self, user_prompt, system_prompt):
         self._count(self._single_n())
-        return self.engine.get_chat_completion_without_stop(user_prompt, system_prompt)
+        text = self.engine.get_chat_completion_without_stop(user_prompt, system_prompt)
+        self._tokens(user_prompt, system_prompt, [text])
+        return text
 
     def get_chat_completion_without_stop_multiple(self, user_prompt, system_prompt):
         self._count(self.top_n)
-        return self.engine.get_chat_completion_without_stop_multiple(user_prompt, system_prompt)
+        response = self.engine.get_chat_completion_without_stop_multiple(user_prompt, system_prompt)
+        self.last_sampled = self._tokens(user_prompt, system_prompt, [c.message.content for c in response.choices])
+        return response

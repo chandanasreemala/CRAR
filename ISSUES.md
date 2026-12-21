@@ -87,3 +87,5 @@ Order of work:
 5. #21 verification baseline, #22 ablations, #13 baselines
 6. #10 Llama, #11 Self-Ask
 Alongside: #23 framing. Waiting: #14 (code), #15 (key), #16 (future).
+
+Progress 2026-12-21: #8 cause found (256-token limit), decision on keeping it open. #17 code and unit test done (15 tests pass), GPU check pending.
