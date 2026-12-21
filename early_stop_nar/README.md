@@ -313,25 +313,28 @@ Notes on the old results:
   Llama MER-only run writes long answers (Cover-EM 54.83, F1 25.58), so read
   Cover-EM together with F1.
 
-## Pilot (first 32 WQA test questions, Qwen2.5-7B, SUNAR's prompt)
+## Pilot (first 50 WQA test questions, Qwen2.5-7B, SUNAR's prompt)
 
-Run once, to check that SUNAR's own prompt produces refusals at all. SUNAR plain
-and ours (replayed from the SUNAR run, which is exact):
+Run once, to check that SUNAR's own prompt produces refusals at all. Ours is
+replayed from the SUNAR run (`scripts/replay_stopping.py`), which gives exactly
+the batches our method would see. No errors in the 50 questions.
 
-| | Cover-EM | Documents | LLM calls |
-|---|---:|---:|---:|
-| SUNAR (full budget) | 46.88 | 100 | 8.0 |
-| Batch 1 only | 37.50 | 16 | 1.0 |
-| Ours, no refusal length limit | 43.75 | 35.8 | 2.31 |
-| Ours, refusals up to 12 words (old CRAR limit) | 43.75 | 24.1 | 1.53 |
+| | Cover-EM | F1 | Documents | LLM calls |
+|---|---:|---:|---:|---:|
+| SUNAR (full budget) | 48.0 | 38.8 | 100 | 8.0 |
+| Batch 1 only | 36.0 | 36.8 | 16 | 1.0 |
+| Ours, no refusal length limit (chosen) | 44.0 | 45.6 | 34.2 | 2.22 |
+| Ours, refusals up to 12 words (old CRAR limit) | 44.0 | 45.6 | 26.4 | 1.70 |
 
-- 54.8% of the 2,240 sampled answers are refusals, so SUNAR's prompt does
+- 53.0% of the 3,500 sampled answers are refusals, so SUNAR's prompt does
   produce them and the evidence-only prompt run is not needed.
-- 10.2% of sampled answers have no `[Final Answer]:` line and count as refusals.
-  The cause is not confirmed (SUNAR's engine stops at 256 new tokens); see the
-  open issue.
-- 32 questions cannot separate the accuracy of ours and SUNAR (a one-question
-  difference is 3 points). They only support the check above.
+- 48 of 50 questions stopped early (31 at batch 1); the other 2 used SUNAR's
+  final step.
+- 10.9% of sampled answers have no `[Final Answer]:` line and count as
+  refusals. The cause is not confirmed (SUNAR's engine stops at 256 new
+  tokens); see issue #8.
+- 50 questions cannot separate the accuracy of ours and SUNAR: the Cover-EM gap
+  is 2 questions. They only support the check above.
 
 ## Open points
 
@@ -352,6 +355,10 @@ and ours (replayed from the SUNAR run, which is exact):
 
 ## Update log
 
+### 2026-12-21: pilot completed at 50 questions
+- The pilot table now covers 50 questions (was 32). The conclusion is
+  unchanged: SUNAR's prompt produces refusals, so it stays.
+
 ### 2026-12-17 (later): refusal limit removed, pilot read
 - You chose option B: no length limit on refusals. It is now a setting
   (`--max-refusal-words`), recorded in each run's `config.json`.
@@ -371,5 +378,3 @@ and ours (replayed from the SUNAR run, which is exact):
 - Started the 50-question pilot for both prompts.
 
 
-cd /home/csmala/adaptive_rag/SUNAR/early_stop_nar CUDA_VISIBLE_DEVICES=0 ~/miniconda3/envs/SUNAR/bin/python scripts/run_nar.py  --dataset wqa --method sunar --reasoning plain --batch-prompt sunar  --max-questions 50 --output-root logs/pilot
-bash: cd: too many arguments
